@@ -16,8 +16,8 @@ export default function Shell({ title, subtitle, children }: { title: string; su
     <div className="ws">
       <div className="topbar">
         <span className="brand"><img src="/orbital-logo.png" alt="" />ORBITAL</span>
-        <span className="muted">Universe{nav ? ` â€º ${nav.planet} â€º ${nav.moon}` : ` â€º ${title}`}</span>
-        <button onClick={() => window.dispatchEvent(new Event("ws-close"))}>â† Back to Universe</button>
+        <span className="muted">Universe{nav ? ` › ${nav.planet} › ${nav.moon}` : ` › ${title}`}</span>
+        <button onClick={() => window.dispatchEvent(new Event("ws-close"))}>← Back to Universe</button>
       </div>
       <div className={nav ? "layout with-side" : "layout"}>
         {nav && <aside>

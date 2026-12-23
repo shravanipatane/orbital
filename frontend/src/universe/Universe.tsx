@@ -1,7 +1,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { OrbitControls, Stars } from "@react-three/drei";
+import { Html, OrbitControls, Stars } from "@react-three/drei";
 import * as THREE from "three";
 
 import Planet from "./Planet";
@@ -266,6 +266,7 @@ function UniverseScene({
       </mesh>
 
       {/* Animated planets */}
+      <Html><span /></Html>
       {planets.map((planet, index) => (
         <AnimatedPlanet
           key={planet.id}
