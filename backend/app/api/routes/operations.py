@@ -9,12 +9,12 @@ from app.models.pod import Pod
 from app.models.operations import (
     Brand, Process, PodLead, BrandProcess, EmployeeAllocation,
     OperatingRule, StaffingRequirement, EmployeeWeeklyOff,
-    LeaveRequest, PublicHoliday, CompOff,
+    LeaveRequest, PublicHoliday, CompOff, EmployeeOffPreference,
 )
 from app.schemas.operations import (
     BrandCreate, BrandOut, ProcessCreate, ProcessOut, PodLeadCreate, PodLeadOut, AllocationUpdate,
     BrandProcessCreate, BrandProcessOut, AllocationCreate, AllocationOut,
-    OperatingRuleCreate, OperatingRuleOut, StaffingCreate, StaffingOut,
+    CompOffApprove, OperatingRuleCreate, OperatingRuleOut, StaffingCreate, StaffingOut,
     WeeklyOffCreate, WeeklyOffOut, LeaveCreate, LeaveStatusUpdate, LeaveOut,
     HolidayCreate, HolidayOut, CompOffCreate, CompOffOut,
 )
@@ -147,6 +147,19 @@ def list_weekly_offs(employee_id: int | None = None, db: Session = Depends(get_d
     return db.scalars(q).all()
 
 
+@router.post("/off-preferences", response_model=WeeklyOffOut, status_code=201)
+def create_off_preference(payload: WeeklyOffCreate, db: Session = Depends(get_db)):
+    if not db.get(Employee, payload.employee_id): raise HTTPException(404, "Employee not found.")
+    item = EmployeeOffPreference(**payload.model_dump())
+    db.add(item); commit_or_conflict(db, "Preference already exists for this employee and weekday.")
+    db.refresh(item); return item
+
+
+@router.get("/off-preferences", response_model=list[WeeklyOffOut])
+def list_off_preferences(db: Session = Depends(get_db)):
+    return db.scalars(select(EmployeeOffPreference).order_by(EmployeeOffPreference.employee_id)).all()
+
+
 @router.post("/leaves", response_model=LeaveOut, status_code=201)
 def create_leave(payload: LeaveCreate, db: Session = Depends(get_db)):
     if not db.get(Employee, payload.employee_id): raise HTTPException(404, "Employee not found.")
@@ -197,6 +210,17 @@ def list_comp_offs(employee_id: int | None = None, db: Session = Depends(get_db)
     q = select(CompOff).order_by(CompOff.earned_on)
     if employee_id is not None: q = q.where(CompOff.employee_id == employee_id)
     return db.scalars(q).all()
+
+
+@router.post("/comp-offs/{comp_off_id}/approve", response_model=CompOffOut)
+def approve_comp_off(comp_off_id: int, payload: CompOffApprove, db: Session = Depends(get_db)):
+    item = db.get(CompOff, comp_off_id)
+    if not item: raise HTTPException(404, "Comp-off not found.")
+    if item.status != "AVAILABLE": raise HTTPException(409, f"Comp-off is already {item.status}.")
+    if payload.used_on < item.earned_on: raise HTTPException(422, "Cannot be used before it was earned.")
+    if item.expires_on and payload.used_on > item.expires_on: raise HTTPException(422, "Comp-off has expired by that date.")
+    item.status, item.used_on = "USED", payload.used_on
+    db.commit(); db.refresh(item); return item
 
 
 @router.patch("/allocations/{allocation_id}", response_model=AllocationOut)

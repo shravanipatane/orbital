@@ -17,8 +17,9 @@ TYPES = {
     "operating-rules": (m.OperatingRule, s.OperatingRuleCreate),
     "staffing-requirements": (m.StaffingRequirement, s.StaffingCreate),
     "weekly-offs": (m.EmployeeWeeklyOff, s.WeeklyOffCreate), "holidays": (m.PublicHoliday, s.HolidayCreate),
+    "off-preferences": (m.EmployeeOffPreference, s.WeeklyOffCreate),
 }
-DELETABLE = {"pod-leads", "staffing-requirements", "weekly-offs", "holidays"}
+DELETABLE = {"pod-leads", "staffing-requirements", "weekly-offs", "holidays", "off-preferences"}
 
 
 def find(db, kind, item_id):

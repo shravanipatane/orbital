@@ -5,7 +5,7 @@ from sqlalchemy import select, delete
 from app.models import Employee, Brand, Process
 from app.models.operations import (
     BrandProcess, EmployeeAllocation, OperatingRule, StaffingRequirement,
-    EmployeeWeeklyOff, LeaveRequest, PublicHoliday, CompOff,
+    EmployeeWeeklyOff, LeaveRequest, PublicHoliday, CompOff, EmployeeOffPreference,
 )
 from app.models.roster import Roster, RosterAssignment, RosterConflict
 from app.models.backup import BackupRecommendation
@@ -54,6 +54,17 @@ def _staffing_for_day(rows, day):
     return chosen.minimum_staff if chosen else 1
 
 
+def _active_brand_processes(db):
+    """Active brand-processes whose brand and process are also active."""
+    return db.scalars(
+        select(BrandProcess)
+        .join(Brand, Brand.id == BrandProcess.brand_id)
+        .join(Process, Process.id == BrandProcess.process_id)
+        .where(BrandProcess.is_active.is_(True), Brand.is_active.is_(True), Process.is_active.is_(True))
+        .order_by(BrandProcess.id)
+    ).all()
+
+
 def _missing_rule_conflicts(roster_id, year, month, bp_rows, rules, labels):
     """An active brand-process with no rule must block validation, not vanish."""
     return [RosterConflict(
@@ -89,7 +100,7 @@ def generate_monthly_roster(db, year: int, month: int, replace_existing: bool = 
     employees = db.scalars(select(Employee).where(Employee.is_active.is_(True))).all()
     employee_by_id = {e.id: e for e in employees}
     allocations = db.scalars(select(EmployeeAllocation).where(EmployeeAllocation.is_active.is_(True))).all()
-    bp_rows = db.scalars(select(BrandProcess).where(BrandProcess.is_active.is_(True))).all()
+    bp_rows = _active_brand_processes(db)
     rules = {r.brand_process_id: r for r in db.scalars(select(OperatingRule)).all()}
     staffing_rows = db.scalars(select(StaffingRequirement)).all()
     weekly_off_rows = db.scalars(select(EmployeeWeeklyOff)).all()
@@ -114,6 +125,9 @@ def generate_monthly_roster(db, year: int, month: int, replace_existing: bool = 
         comp_by_emp.setdefault(row.employee_id, []).append(row)
 
     holiday_dates = {h.holiday_date for h in holiday_rows}
+    prefs_by_emp = {}
+    for row in db.scalars(select(EmployeeOffPreference)).all():
+        prefs_by_emp.setdefault(row.employee_id, []).append(row)
     brand_names = {b.id: b.name for b in db.scalars(select(Brand)).all()}
     process_names = {p.id: p.name for p in db.scalars(select(Process)).all()}
     bp_label = {
@@ -128,11 +142,12 @@ def generate_monthly_roster(db, year: int, month: int, replace_existing: bool = 
         holiday = day in holiday_dates
         day_load = {}
         # Preserve current deterministic assignment ordering; the validator remains independent.
-        for bp in bp_rows:
-            if not _is_operating_day(day, rules.get(bp.id), holiday):
-                continue
-            required = _staffing_for_day(staffing_by_bp.get(bp.id, []), day)
-            candidates = []
+        def prefers_off(employee_id):
+            return any(p.day_of_week == day.isoweekday() and _in_effect(p.effective_from, p.effective_until, day)
+                       for p in prefs_by_emp.get(employee_id, []))
+
+        def eligible(bp):
+            found = []
             for allocation in bp_allocations.get(bp.id, []):
                 employee = employee_by_id.get(allocation.employee_id)
                 if not employee or not _in_effect(allocation.valid_from, allocation.valid_until, day):
@@ -141,18 +156,27 @@ def generate_monthly_roster(db, year: int, month: int, replace_existing: bool = 
                     continue
                 if day_load.get(employee.id, 0) + allocation.allocation_percent > 100:
                     continue
-                candidates.append((
+                found.append((
                     day_load.get(employee.id, 0), allocation.allocation_percent,
                     employee.full_name.casefold(), employee, allocation,
                 ))
-            candidates.sort(key=lambda x: (x[0], x[1], worked.get(x[3].id, 0), x[2]))
+            return found
+
+        # Fill the scarcest processes first, so a shared employee is not used up
+        # on a process that has other people available.
+        todays = [bp for bp in bp_rows if _is_operating_day(day, rules.get(bp.id), holiday)]
+        todays.sort(key=lambda bp: (len(eligible(bp)) - _staffing_for_day(staffing_by_bp.get(bp.id, []), day), bp.id))
+        for bp in todays:
+            required = _staffing_for_day(staffing_by_bp.get(bp.id, []), day)
+            candidates = eligible(bp)
+            candidates.sort(key=lambda x: (prefers_off(x[3].id), x[0], x[1], worked.get(x[3].id, 0), x[2], x[3].id))
             chosen = candidates[:required]
             for _, _, _, employee, allocation in chosen:
                 worked[employee.id] = worked.get(employee.id, 0) + 1
                 day_load[employee.id] = day_load.get(employee.id, 0) + allocation.allocation_percent
                 assignments.append(RosterAssignment(
                     roster_id=roster.id, work_date=day, brand_process_id=bp.id,
-                    employee_id=employee.id, allocation_percent=allocation.allocation_percent, source="AUTO",
+                    employee_id=employee.id, allocation_percent=allocation.allocation_percent, source="PREF_OVERRIDE" if prefers_off(employee.id) else "AUTO",
                 ))
             if len(chosen) < required:
                 conflicts.append(RosterConflict(
@@ -167,7 +191,8 @@ def generate_monthly_roster(db, year: int, month: int, replace_existing: bool = 
     roster.status = "GENERATED_WITH_CONFLICTS" if conflicts else "VALIDATED"
     roster.generated_at = datetime.now(timezone.utc)
     db.commit()
-    db.refresh(roster)
+    # The validator has the final word on the status of a generated roster.
+    roster, _ = validate_roster(db, roster.id)
     return roster
 
 
@@ -196,7 +221,7 @@ def validate_roster(db, roster_id: int):
     offs = db.scalars(select(EmployeeWeeklyOff)).all()
     leaves = db.scalars(select(LeaveRequest).where(LeaveRequest.status == "APPROVED")).all()
     comps = db.scalars(select(CompOff)).all()
-    bp_rows = db.scalars(select(BrandProcess).where(BrandProcess.is_active.is_(True))).all()
+    bp_rows = _active_brand_processes(db)
     rules = {r.brand_process_id: r for r in db.scalars(select(OperatingRule)).all()}
     staffing_rows = db.scalars(select(StaffingRequirement)).all()
     holidays = {
@@ -219,6 +244,7 @@ def validate_roster(db, roster_id: int):
 
     conflicts, seen, daily_load, coverage = [], {}, {}, {}
     for assignment in assignments:
+        found_before = len(conflicts)
         key = (assignment.work_date, assignment.employee_id)
         employee = active_employees.get(assignment.employee_id)
         allocation = alloc_lookup.get((assignment.employee_id, assignment.brand_process_id))
@@ -270,9 +296,10 @@ def validate_roster(db, roster_id: int):
         load_percent = allocation.allocation_percent if valid_permanent else assignment.allocation_percent
         daily_load[key] = daily_load.get(key, 0) + load_percent
         seen.setdefault(key, []).append(assignment)
-        coverage[(assignment.work_date, assignment.brand_process_id)] = (
-            coverage.get((assignment.work_date, assignment.brand_process_id), 0) + 1
-        )
+        if len(conflicts) == found_before:
+            coverage[(assignment.work_date, assignment.brand_process_id)] = (
+                coverage.get((assignment.work_date, assignment.brand_process_id), 0) + 1
+            )
 
     for (day, employee_id), rows in seen.items():
         if daily_load.get((day, employee_id), 0) > 100:
@@ -300,7 +327,66 @@ def validate_roster(db, roster_id: int):
 
     conflicts += _missing_rule_conflicts(roster_id, roster.year, roster.month, bp_rows, rules, bp_labels)
     db.add_all(conflicts)
-    roster.status = "GENERATED_WITH_CONFLICTS" if conflicts else "VALIDATED"
+    if conflicts:
+        roster.status = "GENERATED_WITH_CONFLICTS"
+    elif roster.status != "PUBLISHED":
+        roster.status = "VALIDATED"
     db.commit()
     db.refresh(roster)
     return roster, conflicts
+
+
+def revalidate_upcoming(db, today: date | None = None):
+    """Recheck the latest version of the current and future months after data changes.
+
+    Past months and superseded versions are history and are left untouched.
+    """
+    today = today or date.today()
+    latest = {}
+    for roster in db.scalars(select(Roster).order_by(Roster.version)).all():
+        if (roster.year, roster.month) >= (today.year, today.month):
+            latest[(roster.year, roster.month)] = roster.id
+    for roster_id in latest.values():
+        validate_roster(db, roster_id)
+
+
+def coverage_report(db, roster_id: int):
+    """Required versus validly assigned staff for every operating day."""
+    roster = db.get(Roster, roster_id)
+    if not roster:
+        raise ValueError("Roster not found.")
+    active = {e.id for e in db.scalars(select(Employee).where(Employee.is_active.is_(True))).all()}
+    offs, leaves, comps, staffing = {}, {}, {}, {}
+    for row in db.scalars(select(EmployeeWeeklyOff)).all():
+        offs.setdefault(row.employee_id, []).append(row)
+    for row in db.scalars(select(LeaveRequest).where(LeaveRequest.status == "APPROVED")).all():
+        leaves.setdefault(row.employee_id, []).append(row)
+    for row in db.scalars(select(CompOff)).all():
+        comps.setdefault(row.employee_id, []).append(row)
+    for row in db.scalars(select(StaffingRequirement)).all():
+        staffing.setdefault(row.brand_process_id, []).append(row)
+    rules = {r.brand_process_id: r for r in db.scalars(select(OperatingRule)).all()}
+    holidays = {h.holiday_date for h in db.scalars(
+        select(PublicHoliday).where(PublicHoliday.is_optional.is_(False))).all()}
+    # Assignments the validator rejected do not count as coverage.
+    rejected = {(c.work_date, c.brand_process_id, c.employee_id) for c in db.scalars(
+        select(RosterConflict).where(RosterConflict.roster_id == roster_id)).all() if c.employee_id}
+    assigned = {}
+    for a in db.scalars(select(RosterAssignment).where(RosterAssignment.roster_id == roster_id)).all():
+        if a.employee_id in active and (a.work_date, a.brand_process_id, a.employee_id) not in rejected \
+                and not _unavailable(db, a.employee_id, a.work_date, offs, leaves, comps):
+            assigned.setdefault((a.work_date, a.brand_process_id), []).append(a.employee_id)
+    slots = []
+    for number in range(1, monthrange(roster.year, roster.month)[1] + 1):
+        day = date(roster.year, roster.month, number)
+        for bp in _active_brand_processes(db):
+            if _is_operating_day(day, rules.get(bp.id), day in holidays):
+                slots.append({
+                    "work_date": day.isoformat(), "brand_process_id": bp.id,
+                    "required": _staffing_for_day(staffing.get(bp.id, []), day),
+                    "employee_ids": assigned.get((day, bp.id), []),
+                })
+    required = sum(s["required"] for s in slots)
+    filled = sum(min(s["required"], len(s["employee_ids"])) for s in slots)
+    return {"required": required, "filled": filled,
+            "percent": round(100 * filled / required, 1) if required else None, "slots": slots}

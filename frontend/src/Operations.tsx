@@ -14,7 +14,7 @@ async function call(path: string, method = "GET", body?: object) {
 export default function Operations() {
   const [rosters, setRosters] = useState<Row[]>([]);
   const [id, setId] = useState(0);
-  const [detail, setDetail] = useState({ assigned: 0, conflicts: [] as Row[], backups: [] as Row[] });
+  const [detail, setDetail] = useState({ assigned: 0, conflicts: [] as Row[], backups: [] as Row[], percent: null as number | null });
   const [names, setNames] = useState({ people: {} as Row, work: {} as Row });
   const [month, setMonth] = useState("2027-02");
   const [message, setMessage] = useState("");
@@ -22,14 +22,15 @@ export default function Operations() {
 
   async function load(next: number) {
     setId(next);
-    setDetail({ assigned: 0, conflicts: [], backups: [] });
+    setDetail({ assigned: 0, conflicts: [], backups: [], percent: null });
     setRosters(await call("/rosters"));
     if (!next) return;
-    const [a, conflicts, backups] = await Promise.all([
+    const [a, conflicts, backups, cover] = await Promise.all([
       call(`/rosters/${next}/assignments`), call(`/rosters/${next}/conflicts`),
       call(`/rosters/${next}/backup-recommendations?recommendation_status=PENDING`),
+      call(`/rosters/${next}/coverage`),
     ]);
-    setDetail({ assigned: a.length, conflicts, backups });
+    setDetail({ assigned: a.length, conflicts, backups, percent: cover.percent });
   }
   async function run(task: () => Promise<unknown>) {
     setBusy(true); setMessage("");
@@ -48,8 +49,7 @@ export default function Operations() {
   }, []);
 
   const roster = rosters.find((r) => r.id === id);
-  const gaps = detail.conflicts.filter((c) => String(c.conflict_type).includes("COVERAGE")).length;
-  const coverage = detail.assigned + gaps ? `${((100 * detail.assigned) / (detail.assigned + gaps)).toFixed(1)}%` : "n/a";
+  const coverage = detail.percent === null ? "n/a" : `${detail.percent}%`;
   const decide = (rec: number, action: string) =>
     window.confirm(`${action === "approve" ? "Approve" : "Reject"} this backup?`) &&
     run(async () => { await call(`/rosters/${id}/backup-recommendations/${rec}/${action}`, "POST", {}); await load(id); });
@@ -60,7 +60,9 @@ export default function Operations() {
         <label>Month<input type="month" value={month} onChange={(e) => setMonth(e.target.value)} /></label>
         <button className="primary" disabled={busy || !month} onClick={() => run(async () => {
           const [year, m] = month.split("-").map(Number);
-          await load((await call("/rosters/generate", "POST", { year, month: m })).id);
+          const exists = rosters.some((r) => r.year === year && r.month === m);
+          if (exists && !window.confirm("A roster exists for this month. Create a new version? Older versions are kept; manual edits are not copied.")) return;
+          await load((await call("/rosters/generate", "POST", { year, month: m, replace_existing: exists })).id);
         })}>Generate roster</button>
         <label>Version<select value={id} disabled={busy} onChange={(e) => run(() => load(Number(e.target.value)))}>
           <option value={0}>Choose roster</option>
@@ -68,12 +70,13 @@ export default function Operations() {
         </select></label>
         {id > 0 && <>
           <button disabled={busy} onClick={() => run(async () => { await call(`/rosters/${id}/validate`, "POST"); await load(id); })}>Validate</button>
+          <button disabled={busy || roster?.status === "PUBLISHED"} onClick={() => window.confirm("Publish this roster?") && run(async () => { await call(`/rosters/${id}/publish`, "POST"); await load(id); })}>Publish</button>
           <a href={`${ROOT}/rosters/${id}/export.csv`}>Export CSV</a>
         </>}
       </div>
       <p role="status">{busy ? "Working..." : message}</p>
       <div className="grid">
-        {[["Assignments", detail.assigned], ["Coverage (estimate)", coverage], ["Conflicts", detail.conflicts.length], ["Status", roster?.status?.replace(/_/g, " ") ?? "n/a"]].map(([k, v]) =>
+        {[["Assignments", detail.assigned], ["Coverage", coverage], ["Conflicts", detail.conflicts.length], ["Status", roster?.status?.replace(/_/g, " ") ?? "n/a"]].map(([k, v]) =>
           <div key={k} className="card stat"><span className="muted">{k}</span><b style={k === "Status" ? { fontSize: 15 } : undefined}>{v}</b></div>)}
       </div>
       <h2>Conflicts</h2>

@@ -11,7 +11,7 @@ from app.schemas.roster import (
 )
 from app.schemas.backup import BackupRecommendationOut, BackupDecision
 from app.scheduler.engine import (
-    generate_monthly_roster, validate_roster, _is_operating_day, _unavailable,
+    generate_monthly_roster, validate_roster, coverage_report, _is_operating_day, _unavailable,
 )
 from app.services.backup_service import recommend_backups, approve_backup, reject_backup, _load_context
 
@@ -193,15 +193,52 @@ def reject_backup_recommendation(
         raise HTTPException(409, str(exc))
 
 
+@router.get("/{roster_id}/coverage")
+def coverage(roster_id: int, db: Session = Depends(get_db)):
+    try:
+        return coverage_report(db, roster_id)
+    except ValueError as exc:
+        raise HTTPException(404, str(exc))
+
+
+@router.post("/{roster_id}/publish", response_model=RosterOut)
+def publish(roster_id: int, db: Session = Depends(get_db)):
+    try:
+        roster, conflicts = validate_roster(db, roster_id)
+    except ValueError as exc:
+        raise HTTPException(404, str(exc))
+    if conflicts:
+        raise HTTPException(409, f"Cannot publish: {len(conflicts)} unresolved conflict(s).")
+    roster.status = "PUBLISHED"
+    db.commit()
+    db.refresh(roster)
+    return roster
+
+
 @router.get("/{roster_id}/export.csv")
 def export_csv(roster_id: int, db: Session = Depends(get_db)):
+    import csv, io
     from fastapi.responses import PlainTextResponse
     from app.models.employee import Employee
+    from app.models.operations import Brand, BrandProcess, Process
     if not db.get(Roster, roster_id):
         raise HTTPException(404, "Roster not found.")
-    names = {e.id: e.full_name for e in db.scalars(select(Employee)).all()}
-    lines = ["date,employee,brand_process_id,allocation_percent,source"]
+    people = {e.id: e for e in db.scalars(select(Employee)).all()}
+    brands = {b.id: b.name for b in db.scalars(select(Brand)).all()}
+    processes = {p.id: p.name for p in db.scalars(select(Process)).all()}
+    work = {b.id: (brands.get(b.brand_id, ""), processes.get(b.process_id, ""))
+            for b in db.scalars(select(BrandProcess)).all()}
+
+    def safe(value):  # stop spreadsheets treating text as a formula
+        return "'" + value if value[:1] in ("=", "+", "-", "@") else value
+
+    out = io.StringIO()
+    writer = csv.writer(out)
+    writer.writerow(["date", "employee_code", "employee", "brand", "process", "allocation_percent", "source"])
     for a in list_assignments(roster_id, db):
-        name = names.get(a.employee_id, "").replace('"', "'").lstrip("=+-@")
-        lines.append(f'{a.work_date},"{name}",{a.brand_process_id},{a.allocation_percent},{a.source}')
-    return PlainTextResponse("\n".join(lines), media_type="text/csv")
+        person = people.get(a.employee_id)
+        brand, process = work.get(a.brand_process_id, ("", ""))
+        writer.writerow([a.work_date, safe(person.employee_code if person else ""),
+                         safe(person.full_name if person else ""), safe(brand), safe(process),
+                         a.allocation_percent, a.source])
+    return PlainTextResponse(out.getvalue(), media_type="text/csv")

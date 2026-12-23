@@ -3,6 +3,13 @@ import Shell from "./Shell";
 
 const API = `${import.meta.env.VITE_API_BASE_URL || "http://localhost:8000"}/api`;
 type Row = Record<string, any>;
+const send = async (path: string, method: string, body?: object) => {
+  const res = await fetch(API + path, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+  if (!res.ok) {
+    const detail = (await res.json().catch(() => null))?.detail;
+    throw new Error(typeof detail === "string" ? detail : "Change was not saved.");
+  }
+};
 const get = async (path: string) => {
   const res = await fetch(API + path);
   if (!res.ok) throw new Error(`Could not load ${path}`);
@@ -27,7 +34,11 @@ const within = (day: string, from?: string | null, to?: string | null) => (!from
 export default function ScheduleMatrix() {
   const [base, setBase] = useState<Record<string, Row[]> | null>(null);
   const [id, setId] = useState(0);
-  const [data, setData] = useState({ a: [] as Row[], c: [] as Row[] });
+  const [data, setData] = useState({ a: [] as Row[], c: [] as Row[], s: [] as Row[] });
+  const [view, setView] = useState("people");
+  const [person, setPerson] = useState(0);
+  const [tick, setTick] = useState(0);
+  const [work2, setWork2] = useState("");
   const [f, setF] = useState({ search: "", pod: "", brand: "", process: "" });
   const [picked, setPicked] = useState<Row | null>(null);
   const [message, setMessage] = useState("Loading...");
@@ -43,12 +54,12 @@ export default function ScheduleMatrix() {
   useEffect(() => {
     if (!id) return;
     let live = true;
-    setData({ a: [], c: [] }); setPicked(null); setMessage("Loading...");
-    Promise.all([get(`/rosters/${id}/assignments`), get(`/rosters/${id}/conflicts`)])
-      .then(([a, c]) => { if (live) { setData({ a, c }); setMessage(""); } })
+    setData({ a: [], c: [], s: [] }); setPicked(null); setMessage("Loading...");
+    Promise.all([get(`/rosters/${id}/assignments`), get(`/rosters/${id}/conflicts`), get(`/rosters/${id}/coverage`)])
+      .then(([a, c, v]) => { if (live) { setData({ a, c, s: v.slots }); setMessage(""); } })
       .catch((e) => { if (live) setMessage(e.message); });
     return () => { live = false; };
-  }, [id]);
+  }, [id, tick]);
 
   const list = (k: string) => base?.[k] ?? [];
   const names = (k: string) => Object.fromEntries(list(k).map((x) => [x.id, x.name]));
@@ -92,6 +103,15 @@ export default function ScheduleMatrix() {
     return { kind, title, notes: [...notes, ...extra], mine, css: `cell ${kind}${notes.length || leave && mine.length ? " warn" : ""}${dim ? " dim" : ""}` };
   };
 
+  const change = async (task: () => Promise<void>) => {
+    try { await task(); setTick((t) => t + 1); } catch (e) { setMessage((e as Error).message); }
+  };
+  const slots = Object.fromEntries(data.s.map((s) => [`${s.brand_process_id}|${s.work_date}`, s]));
+  const nameOf = Object.fromEntries(list("employees/").map((e) => [e.id, e.full_name]));
+  const rowsShown = list("brand-processes").filter((b) => match(b.id) && data.s.some((s) => s.brand_process_id === b.id) &&
+    (!f.pod || data.a.some((x) => x.brand_process_id === b.id && String(list("employees/").find((e) => e.id === x.employee_id)?.pod_id) === f.pod)));
+  const one = list("employees/").find((e) => e.id === person) ?? people[0];
+
   const choose = (name: "pod" | "brand" | "process", map: Row) =>
     <label>{name}<select value={f[name]} onChange={(e) => setF({ ...f, [name]: e.target.value })}>
       <option value="">All</option>{Object.entries(map).map(([k, v]) => <option key={k} value={k}>{String(v)}</option>)}
@@ -107,6 +127,12 @@ export default function ScheduleMatrix() {
     <Shell title="Schedule Matrix" subtitle="Who works where on each day of the month">
       <style>{css}</style>
       <div className="card bar">
+        <label>View<select value={view} onChange={(e) => { setView(e.target.value); setPicked(null); }}>
+          <option value="people">Company / pod roster</option><option value="work">Brand / process coverage</option><option value="one">One employee</option>
+        </select></label>
+        {view === "one" && <label>Person<select value={one?.id ?? 0} onChange={(e) => setPerson(Number(e.target.value))}>
+          {people.map((e) => <option key={e.id} value={e.id}>{e.full_name}</option>)}
+        </select></label>}
         <button {...step(-1)}>Previous month</button>
         <label>Month and version<select value={id} onChange={(e) => setId(Number(e.target.value))}>
           {rosters.map((r) => <option key={r.id} value={r.id}>{r.year}-{String(r.month).padStart(2, "0")} v{r.version} {r.status.replace(/_/g, " ")}</option>)}
@@ -126,18 +152,44 @@ export default function ScheduleMatrix() {
         <b>{picked.who} | {picked.day}</b><p>{picked.title}</p>
         {picked.mine.map((x: Row) => <p key={x.id} className="muted">{label(x.brand_process_id)}: {x.allocation_percent}% ({x.source})</p>)}
         {picked.notes.map((n: string, i: number) => <p key={i}>{n}</p>)}
+        {picked.mine.map((x: Row) => <button key={`r${x.id}`} className="danger" onClick={() => window.confirm("Remove this assignment?") && change(() => send(`/rosters/${id}/assignments/${x.id}`, "DELETE"))}>Remove {label(x.brand_process_id)}</button>)}
+        <div className="bar">
+          <label>Add assignment<select value={work2} onChange={(e) => setWork2(e.target.value)}>
+            <option value="">Choose allocation</option>
+            {list("brand-processes").map((b) => <option key={b.id} value={b.id}>{label(b.id)}</option>)}
+          </select></label>
+          <button disabled={!work2} onClick={() => change(() => send(`/rosters/${id}/assignments`, "POST", { work_date: picked.day, brand_process_id: Number(work2), employee_id: picked.employee }))}>Save and validate</button>
+        </div>
         <button onClick={() => setPicked(null)}>Close details</button>
       </div>}
-      <div className="scroll sm"><table>
+      {view === "work" && <div className="scroll sm"><table>
+        <thead><tr><th>Brand / process</th>{days.map((d) => <th key={d}>{Number(d.slice(8))}</th>)}</tr></thead>
+        <tbody>{rowsShown.map((b) => <tr key={b.id}><td><b>{label(b.id)}</b></td>
+          {days.map((d) => {
+            const s = slots[`${b.id}|${d}`];
+            if (!s) return <td key={d}><span className="cell off">Closed</span></td>;
+            const who = s.employee_ids.map((i: number) => nameOf[i]).join(", ");
+            return <td key={d}><span className={`cell ${s.employee_ids.length < s.required ? "warn" : "assigned"}`}>{s.employee_ids.length}/{s.required} {who || "No cover"}</span></td>;
+          })}
+        </tr>)}</tbody>
+      </table></div>}
+      {view === "one" && one && <div className="scroll"><table>
+        <thead><tr><th>Date</th><th>Status</th><th>Notes</th></tr></thead>
+        <tbody>{days.map((d) => { const c = cell(one, d); return <tr key={d}>
+          <td>{new Date(`${d}T00:00:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}</td>
+          <td><button className={c.css} onClick={() => setPicked({ ...c, who: one.full_name, employee: one.id, day: d })}>{c.title}</button></td>
+          <td>{c.notes.join("; ")}</td></tr>; })}</tbody>
+      </table></div>}
+      {view === "people" && <div className="scroll sm"><table>
         <thead><tr><th>Employee</th>{days.map((d) => <th key={d}>{new Date(`${d}T00:00:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric" })}</th>)}</tr></thead>
         <tbody>{people.map((e) => <tr key={e.id}>
           <td><b>{e.full_name}</b><br /><span className="muted">{e.employee_code} | {pods[e.pod_id] ?? "No pod"}<br />{e.designation} | {load[e.id] ?? 0} assigned</span></td>
           {days.map((d) => {
             const c = cell(e, d);
-            return <td key={d}><button className={c.css} style={c.kind === "assigned" ? { background: `hsl(${(c.mine[0].brand_process_id * 67) % 360} 55% 28%)`, borderColor: `hsl(${(c.mine[0].brand_process_id * 67) % 360} 75% 60%)` } : undefined} title={[c.title, ...c.notes].join("\n")} onClick={() => setPicked({ ...c, who: e.full_name, day: d })}>{c.title}</button></td>;
+            return <td key={d}><button className={c.css} style={c.kind === "assigned" ? { background: `hsl(${(c.mine[0].brand_process_id * 67) % 360} 55% 28%)`, borderColor: `hsl(${(c.mine[0].brand_process_id * 67) % 360} 75% 60%)` } : undefined} title={[c.title, ...c.notes].join("\n")} onClick={() => setPicked({ ...c, who: e.full_name, employee: e.id, day: d })}>{c.title}</button></td>;
           })}
         </tr>)}</tbody>
-      </table></div>
+      </table></div>}
     </Shell>
   );
 }

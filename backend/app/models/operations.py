@@ -105,6 +105,20 @@ class EmployeeWeeklyOff(Base):
     effective_until: Mapped[date | None] = mapped_column(Date)
 
 
+class EmployeeOffPreference(Base):
+    """Preferred day off. Soft: the scheduler overrides it only to keep coverage."""
+    __tablename__ = "employee_off_preferences"
+    __table_args__ = (
+        UniqueConstraint("employee_id", "day_of_week", name="uq_employee_off_preference"),
+        CheckConstraint("day_of_week BETWEEN 1 AND 7", name="ck_preference_day"),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    employee_id: Mapped[int] = mapped_column(ForeignKey("employees.id", ondelete="CASCADE"), nullable=False, index=True)
+    day_of_week: Mapped[int] = mapped_column(Integer, nullable=False)
+    effective_from: Mapped[date | None] = mapped_column(Date)
+    effective_until: Mapped[date | None] = mapped_column(Date)
+
+
 class LeaveRequest(Base):
     __tablename__ = "leave_requests"
     __table_args__ = (

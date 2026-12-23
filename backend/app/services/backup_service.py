@@ -10,7 +10,7 @@ from app.models.operations import (
 from app.models.roster import Roster, RosterAssignment, RosterConflict
 from app.models.backup import BackupRecommendation
 from app.scheduler.engine import (
-    _in_effect, _is_operating_day, _staffing_for_day, _unavailable,
+    _active_brand_processes, _in_effect, _is_operating_day, _staffing_for_day, _unavailable,
 )
 
 
@@ -23,9 +23,7 @@ def _load_context(db: Session, day: date):
     allocations = db.scalars(
         select(EmployeeAllocation).where(EmployeeAllocation.is_active.is_(True))
     ).all()
-    brand_processes = db.scalars(
-        select(BrandProcess).where(BrandProcess.is_active.is_(True))
-    ).all()
+    brand_processes = _active_brand_processes(db)
     rules = {r.brand_process_id: r for r in db.scalars(select(OperatingRule)).all()}
     staffing = {}
     for row in db.scalars(select(StaffingRequirement)).all():
@@ -54,20 +52,21 @@ def recommend_backups(db: Session, roster_id: int):
         select(RosterAssignment).where(RosterAssignment.roster_id == roster_id)
     ).all()
     by_day_employee = {}
-    coverage = {}
     assigned_pairs = set()
     for assignment in assignments:
         key = (assignment.work_date, assignment.employee_id)
         by_day_employee[key] = by_day_employee.get(key, 0) + assignment.allocation_percent
-        coverage[(assignment.work_date, assignment.brand_process_id)] = (
-            coverage.get((assignment.work_date, assignment.brand_process_id), 0) + 1
-        )
         assigned_pairs.add((assignment.work_date, assignment.brand_process_id, assignment.employee_id))
 
     employees, allocations, bps, rules, staffing, offs, leaves, comps, holidays = _load_context(
         db, date(roster.year, roster.month, 1)
     )
     bp_by_id = {bp.id: bp for bp in bps}
+    # Someone on leave, comp-off or weekly off no longer covers their slot.
+    coverage = {}
+    for a in assignments:
+        if a.employee_id in employees and not _unavailable(db, a.employee_id, a.work_date, offs, leaves, comps):
+            coverage[(a.work_date, a.brand_process_id)] = coverage.get((a.work_date, a.brand_process_id), 0) + 1
     allocations_by_employee = {}
     for allocation in allocations:
         allocations_by_employee.setdefault(allocation.employee_id, []).append(allocation)
@@ -90,8 +89,6 @@ def recommend_backups(db: Session, roster_id: int):
                 source_bp = bp_by_id.get(source_allocation.brand_process_id)
                 if not source_bp or source_bp.process_id != target.process_id:
                     continue
-                if source_bp.id == target.id:
-                    continue
                 if not _in_effect(source_allocation.valid_from, source_allocation.valid_until, day):
                     continue
                 employee = employees.get(source_allocation.employee_id)
@@ -106,13 +103,8 @@ def recommend_backups(db: Session, roster_id: int):
                 usable = min(source_allocation.allocation_percent, spare)
                 if usable <= 0:
                     continue
-                # A recommendation is only a temporary assignment; it never creates
-                # or changes a permanent EmployeeAllocation.
-                existing_target_allocation = any(
-                    a.brand_process_id == target.id and a.employee_id == employee.id and a.is_active
-                    for a in allocations
-                )
-                if existing_target_allocation:
+                # A colleague on the same process needs their full allocation free.
+                if source_bp.id == target.id and usable < source_allocation.allocation_percent:
                     continue
                 old = candidates.get(employee.id)
                 if old is None or usable > old[0]:
@@ -135,7 +127,7 @@ def recommend_backups(db: Session, roster_id: int):
                 if employee.id in existing_recs:
                     continue
                 reason = (
-                    f"Cross-trained on the same process through brand-process "
+                    f"Works the same process through brand-process "
                     f"{source_bp_id}; available capacity on this date is {usable}% "
                     f"after existing roster assignments. Employee availability "
                     f"checks passed."
@@ -196,11 +188,6 @@ def approve_backup(db: Session, roster_id: int, recommendation_id: int, note: st
     source_bp = db.get(BrandProcess, recommendation.source_brand_process_id)
     if not source_ok or not source_bp or source_bp.process_id != target.process_id:
         raise ValueError("The employee's same-process cross-training allocation or capacity is no longer valid.")
-    if any(
-        a.employee_id == employee.id and a.brand_process_id == target.id and a.is_active
-        for a in allocations
-    ):
-        raise ValueError("The employee now has a permanent allocation to this target. Refresh recommendations.")
     if _unavailable(db, employee.id, day, offs, leaves, comps):
         raise ValueError("The recommended employee is now unavailable on this date.")
 
@@ -221,7 +208,9 @@ def approve_backup(db: Session, roster_id: int, recommendation_id: int, note: st
         raise ValueError("This employee is already assigned to the target process on this date.")
 
     required = _staffing_for_day(staffing.get(target.id, []), day)
-    current_coverage = sum(1 for a in assignments if a.brand_process_id == target.id)
+    current_coverage = sum(
+        1 for a in assignments if a.brand_process_id == target.id and a.employee_id in employees
+        and not _unavailable(db, a.employee_id, day, offs, leaves, comps))
     if current_coverage >= required:
         raise ValueError("This coverage gap has already been filled. Refresh recommendations.")
 

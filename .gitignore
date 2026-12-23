@@ -56,3 +56,6 @@ orbital-current-data.json
 **/dist/
 **/__pycache__/
 **/*.pyc
+
+# keep environment templates
+!**/.env.example

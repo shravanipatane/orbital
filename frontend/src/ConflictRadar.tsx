@@ -16,8 +16,8 @@ const text = (v: unknown) => String(v ?? "").replace(/_/g, " ");
 export default function ConflictRadar({ moon }: { moon: string }) {
   const [rosters, setRosters] = useState<Row[]>([]);
   const [id, setId] = useState(lastRoster);
-  const [look, setLook] = useState({ work: {} as Row, people: {} as Row, rules: [] as Row[] });
-  const [data, setData] = useState({ a: [] as Row[], c: [] as Row[], b: [] as Row[] });
+  const [look, setLook] = useState({ work: {} as Row, people: {} as Row });
+  const [data, setData] = useState({ a: [] as Row[], c: [] as Row[], b: [] as Row[], s: [] as Row[] });
   const [search, setSearch] = useState("");
   const [type, setType] = useState("");
   const [severity, setSeverity] = useState("");
@@ -29,11 +29,11 @@ export default function ConflictRadar({ moon }: { moon: string }) {
   const [tick, setTick] = useState(0);
 
   useEffect(() => {
-    Promise.all(["/rosters", "/brands", "/processes", "/brand-processes", "/employees/", "/staffing-requirements"].map((p) => call(p)))
-      .then(([r, b, p, bp, e, rules]) => {
+    Promise.all(["/rosters", "/brands", "/processes", "/brand-processes", "/employees/"].map((p) => call(p)))
+      .then(([r, b, p, bp, e]) => {
         const map = (list: Row[]) => Object.fromEntries(list.map((x) => [x.id, x.full_name ?? x.name]));
         const brands = map(b), processes = map(p);
-        setLook({ rules, people: map(e), work: Object.fromEntries(bp.map((x: Row) => [x.id, `${brands[x.brand_id]} / ${processes[x.process_id]}`])) });
+        setLook({ people: map(e), work: Object.fromEntries(bp.map((x: Row) => [x.id, `${brands[x.brand_id]} / ${processes[x.process_id]}`])) });
         setRosters(r);
         setId((now) => now || r[0]?.id || 0);
         setBusy(false);
@@ -42,13 +42,13 @@ export default function ConflictRadar({ moon }: { moon: string }) {
 
   useEffect(() => {
     lastRoster = id;
-    setData({ a: [], c: [], b: [] });
+    setData({ a: [], c: [], b: [], s: [] });
     setOpen(null);
     if (!id) return;
     let live = true;
     setBusy(true);
-    Promise.all([`assignments`, `conflicts`, `backup-recommendations?recommendation_status=${status}`].map((p) => call(`/rosters/${id}/${p}`)))
-      .then(([a, c, b]) => { if (live) { setData({ a, c, b }); setBusy(false); } })
+    Promise.all([`assignments`, `conflicts`, `backup-recommendations?recommendation_status=${status}`, `coverage`].map((p) => call(`/rosters/${id}/${p}`)))
+      .then(([a, c, b, v]) => { if (live) { setData({ a, c, b, s: v.slots }); setBusy(false); } })
       .catch((e) => { if (live) { setMessage(e.message); setBusy(false); } });
     return () => { live = false; };
   }, [id, status, tick]);
@@ -65,18 +65,11 @@ export default function ConflictRadar({ moon }: { moon: string }) {
       if (action === "approve") await call(`/rosters/${id}/validate`, "POST");
     }, action === "approve" ? "Approved and revalidated." : "Rejected.");
 
-  const coverage: Record<string, Row> = {};
-  const slot = (date: string, work: number) => coverage[`${date}|${work}`] ??= { date, work, assigned: 0, gap: false };
-  data.a.forEach((x) => { slot(x.work_date, x.brand_process_id).assigned += 1; });
-  data.c.forEach((x) => { if (!x.resolved && x.brand_process_id && String(x.conflict_type).includes("COVERAGE")) slot(x.work_date, x.brand_process_id).gap = true; });
-  const scanned = Object.values(coverage).map((s) => {
-    const day = new Date(`${s.date}T00:00:00`).getDay() || 7;
-    const rule = look.rules.find((r) => r.brand_process_id === s.work && r.day_of_week === day &&
-      (!r.effective_from || r.effective_from <= s.date) && (!r.effective_until || r.effective_until >= s.date));
-    const need: number | null = rule ? rule.minimum_staff : null;
-    const pct = need ? Math.min(100, Math.round((100 * s.assigned) / need)) : null;
-    return { ...s, need, pct, short: s.gap || (need !== null && s.assigned < need) } as Row;
-  }).sort((x, y) => Number(y.short) - Number(x.short) || x.date.localeCompare(y.date));
+  const scanned = data.s.map((x) => ({
+    date: x.work_date, work: x.brand_process_id, need: x.required, assigned: x.employee_ids.length,
+    pct: x.required ? Math.min(100, Math.round((100 * x.employee_ids.length) / x.required)) : 100,
+    short: x.employee_ids.length < x.required,
+  } as Row)).sort((x, y) => Number(y.short) - Number(x.short) || x.date.localeCompare(y.date));
 
   const source = moon === "Coverage Scanner" ? scanned : moon === "Conflict Centre"
     ? data.c.filter((c) => (!type || c.conflict_type === type) && (!severity || c.severity === severity))
@@ -96,7 +89,7 @@ export default function ConflictRadar({ moon }: { moon: string }) {
     : moon === "Conflict Centre"
       ? [["Conflicts", data.c.length], ["Unresolved", data.c.filter((c) => !c.resolved).length]]
       : [["Suggestions shown", data.b.length]];
-  const heads = moon === "Coverage Scanner" ? ["Date", "Brand / process", "Required (rule)", "Assigned", "Coverage"]
+  const heads = moon === "Coverage Scanner" ? ["Date", "Brand / process", "Required", "Assigned", "Coverage"]
     : moon === "Conflict Centre" ? ["Date", "Type", "Brand / process", "Severity", "State", ""]
     : ["Date", "Employee", "From", "To", "Capacity", "Reason", "Decision"];
 
@@ -132,8 +125,8 @@ export default function ConflictRadar({ moon }: { moon: string }) {
       <div className="scroll"><table>
         <thead><tr>{heads.map((h) => <th key={h}>{h}</th>)}</tr></thead>
         <tbody>{shown.map((r) => moon === "Coverage Scanner"
-          ? <tr key={`${r.date}|${r.work}`}><td>{r.date}</td><td>{look.work[r.work]}</td><td>{r.need ?? "No rule"}</td><td>{r.assigned}</td>
-              <td>{r.pct !== null && <progress value={r.pct} max={100} />} {r.pct !== null ? `${r.pct}%` : ""} {r.short ? "Short" : "OK"}</td></tr>
+          ? <tr key={`${r.date}|${r.work}`}><td>{r.date}</td><td>{look.work[r.work]}</td><td>{r.need}</td><td>{r.assigned}</td>
+              <td><progress value={r.pct} max={100} /> {r.pct}% {r.short ? "Short" : "OK"}</td></tr>
           : moon === "Conflict Centre"
             ? <tr key={r.id}><td>{r.work_date}</td><td>{text(r.conflict_type)}</td><td>{look.work[r.brand_process_id]}</td><td>{r.severity}</td>
                 <td>{r.resolved ? "Resolved" : "Open"}</td><td><button onClick={() => setOpen(r)}>Details</button></td></tr>

@@ -18,6 +18,21 @@ app=FastAPI(title=settings.app_name,version=settings.app_version,description='OR
 from fastapi import Request
 from fastapi.responses import JSONResponse
 from app.auth import guard, router as auth_router
+from starlette.concurrency import run_in_threadpool
+from app.scheduler.engine import revalidate_upcoming
+@app.middleware('http')
+async def recheck_rosters(request: Request, call_next):
+    """After a successful data change, upcoming rosters must not keep a stale status."""
+    response = await call_next(request)
+    path = request.url.path
+    if (request.method in ('POST', 'PATCH', 'DELETE') and response.status_code < 300
+            and not path.startswith(('/api/auth', '/api/users', '/api/rosters'))):
+        await run_in_threadpool(recheck)
+    return response
+def recheck():
+    from app.db.database import SessionLocal
+    with SessionLocal() as db:
+        revalidate_upcoming(db)
 app.middleware('http')(guard)
 app.add_middleware(CORSMiddleware,allow_origins=[settings.frontend_origin],allow_credentials=True,allow_methods=['*'],allow_headers=['*'])
 @app.get('/')

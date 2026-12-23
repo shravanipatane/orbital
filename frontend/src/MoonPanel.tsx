@@ -15,7 +15,7 @@ import Reports from "./Reports";
 const DATA: Record<string, string> = {
   "Employee Directory": "employees", "Availability & Weekly Offs": "weekly-offs", "Leave Management": "leaves", "Comp-Off Management": "comp-offs",
   "Pod Directory": "pods", "Pod Leads": "pod-leads", "Brand Directory": "brands", "Brand-Process Mapping": "brand-processes",
-  "Resource Allocations": "allocations", "Operating Calendars": "operating-rules", "Holiday Calendar": "holidays",
+  "Resource Allocations": "allocations", "Process Directory": "processes", "Operating Calendars": "operating-rules", "Holiday Calendar": "holidays",
   "Staffing Requirements": "staffing-requirements", "Approvals": "leaves",
 };
 const OPERATIONS = ["Monthly Planner", "Roster Versions", "Coverage Scanner", "Conflict Centre", "Resolution Lab"];
@@ -31,7 +31,7 @@ export default function MoonPanel({ moonId, onClose, planet, moons, onSelect }: 
       {moonId === "Roster Versions" ? <RosterVersions />
         : ["Workflow Engine", "Notifications", "Approvals", "Workload Distribution"].includes(moonId) ? <Automation key={moonId} moon={moonId} />
         : ["ORBITAL Chat", "Insights", "Recommendations"].includes(moonId) ? <Intelligence key={moonId} moon={moonId} />
-        : ["Process Directory", "Weekly-Off Rules"].includes(moonId) ? <SimpleDirectory key={moonId} moon={moonId} />
+        : ["Weekly-Off Rules"].includes(moonId) ? <SimpleDirectory key={moonId} moon={moonId} />
         : DATA[moonId] ? <DataManager key={moonId} initial={DATA[moonId]} />
         : ["Coverage Scanner", "Conflict Centre", "Resolution Lab"].includes(moonId) ? <ConflictRadar key={moonId} moon={moonId} />
         : OPERATIONS.includes(moonId) ? <Operations />

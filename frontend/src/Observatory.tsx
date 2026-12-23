@@ -30,7 +30,7 @@ const count = (list: Row[], key: (x: Row) => string) => {
 export default function Observatory({ moon }: { moon: string }) {
   const [base, setBase] = useState<Record<string, Row[]> | null>(null);
   const [id, setId] = useState(0);
-  const [data, setData] = useState({ a: [] as Row[], c: [] as Row[] });
+  const [data, setData] = useState({ a: [] as Row[], c: [] as Row[], v: null as Row | null });
   const [search, setSearch] = useState("");
   const [message, setMessage] = useState("Loading...");
   const [tick, setTick] = useState(0);
@@ -46,9 +46,9 @@ export default function Observatory({ moon }: { moon: string }) {
   useEffect(() => {
     if (!id) return;
     let live = true;
-    setData({ a: [], c: [] }); setMessage("Loading...");
-    Promise.all([get(`/rosters/${id}/assignments`), get(`/rosters/${id}/conflicts`)])
-      .then(([a, c]) => { if (live) { setData({ a, c }); setMessage(""); } })
+    setData({ a: [], c: [], v: null }); setMessage("Loading...");
+    Promise.all([get(`/rosters/${id}/assignments`), get(`/rosters/${id}/conflicts`), get(`/rosters/${id}/coverage`)])
+      .then(([a, c, v]) => { if (live) { setData({ a, c, v }); setMessage(""); } })
       .catch((e) => { if (live) setMessage(e.message); });
     return () => { live = false; };
   }, [id, tick]);
@@ -104,11 +104,16 @@ export default function Observatory({ moon }: { moon: string }) {
       <p role="status">{message}</p>
       {moon === "Analytics" && <>
         <div className="grid">
-          {[["Active employees", active.length], ["Assignments", data.a.length], ["Open conflicts", data.c.filter((c) => !c.resolved).length]].map(([k, v]) =>
+          {[["Active employees", active.length], ["Assignments", data.a.length], ["Open conflicts", data.c.filter((c) => !c.resolved).length],
+            ["Coverage", data.v?.percent == null ? "n/a" : `${data.v.percent}%`], ["Roster status", roster?.status?.replace(/_/g, " ") ?? "n/a"],
+            ["Active brands", list("brands").length], ["Active processes", list("processes").length], ["Pods", list("pods").length],
+            ["Active people with no allocation", active.filter((e) => !list("allocations").some((x) => x.is_active && x.employee_id === e.id)).length]].map(([k, v]) =>
             <div key={k} className="card stat"><span className="muted">{k}</span><b>{v}</b></div>)}
         </div>
         {chart("Active employees by pod", count(active, (e) => pods[e.pod_id] ?? "No pod"))}
         {chart("Assignments by brand / process", count(data.a, (x) => work[x.brand_process_id] ?? "Unknown"))}
+        {chart("Assignments by pod", count(data.a, (x) => pods[list("employees/").find((e) => e.id === x.employee_id)?.pod_id] ?? "No pod"))}
+        {chart("Understaffed slots by brand / process", count((data.v?.slots ?? []).filter((s: Row) => s.employee_ids.length < s.required), (s) => work[s.brand_process_id] ?? "Unknown"))}
         {chart("Conflicts by type", count(data.c, (c) => String(c.conflict_type).replace(/_/g, " ")))}
       </>}
       {moon === "Performance" && <>

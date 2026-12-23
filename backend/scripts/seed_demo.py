@@ -20,7 +20,7 @@ BRANDS = [
     ("Northstar", "NORTH"),
 ]
 PROCESSES = [
-    ("Customer Support", "CS"), ("Accounts", "ACC"), ("Retention", "RET"),
+    ("Customer Support", "CS"), ("Abandoned Cart Conversions", "ACC"), ("Retention", "RET"),
     ("NDR", "NDR"), ("Order Management", "ORDER"), ("Social Care", "SOCIAL"),
 ]
 NAMES = [

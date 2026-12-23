@@ -11,9 +11,10 @@ const TYPES: Record<string, string> = {
   processes: "name code description is_active:b",
   "brand-processes": "brand_id:n process_id:n is_active:b",
   allocations: "employee_id:n brand_process_id:n allocation_percent:n valid_from:d valid_until:d is_active:b",
-  "operating-rules": "brand_process_id:n calendar_type works_sundays:b works_public_holidays:b weekly_off_days",
-  "staffing-requirements": "brand_process_id:n day_of_week:n minimum_staff:n",
-  "weekly-offs": "employee_id:n day_of_week:n",
+  "operating-rules": "brand_process_id:n calendar_type works_sundays:b works_public_holidays:b weekly_off_days effective_from:d effective_until:d",
+  "staffing-requirements": "brand_process_id:n day_of_week:n minimum_staff:n effective_from:d effective_until:d",
+  "weekly-offs": "employee_id:n day_of_week:n effective_from:d effective_until:d",
+  "off-preferences": "employee_id:n day_of_week:n",
   holidays: "holiday_date:d name",
   leaves: "employee_id:n start_date:d end_date:d leave_type reason",
   "comp-offs": "employee_id:n earned_on:d expires_on:d notes",
@@ -60,7 +61,7 @@ export default function DataManager({ initial = "employees" }: { initial?: strin
     for (const [name, type] of fields) {
       const v = form[name];
       if (v === undefined || (v === "" && !editing)) continue;
-      body[name] = v === "" ? null : type === "n" ? Number(v) : type === "b" ? v === "true" : v;
+      body[name] = v === "" ? (name === "weekly_off_days" ? "" : null) : type === "n" ? Number(v) : type === "b" ? v === "true" : v;
     }
     act(editing ? `/admin/${kind}/${editing}` : listPath(kind), editing ? "PATCH" : "POST", body);
   }
@@ -81,7 +82,7 @@ export default function DataManager({ initial = "employees" }: { initial?: strin
         setRefs({
           employee_id: pairs(e, "full_name"), pod_id: pairs(p, "name"), brand_id: pairs(b, "name"), process_id: pairs(pr, "name"),
           brand_process_id: bp.map((x: any) => [x.id, `${name(b, x.brand_id)} / ${name(pr, x.process_id)}`]),
-          day_of_week: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"].map((d, i) => [i + 1, d]),
+          day_of_week: (kind === "staffing-requirements" ? [[0, "Every day"] as [number, string]] : []).concat(["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"].map((d, i) => [i + 1, d] as [number, string])),
         });
       }).catch((e) => setMessage(e.message));
   }, [kind]);
@@ -142,15 +143,18 @@ export default function DataManager({ initial = "employees" }: { initial?: strin
       <div className="bar"><button onClick={() => setTick((t) => t + 1)}>Refresh</button></div>
       <h2>Records</h2>
       <div className="scroll"><table>
-        <thead><tr>{fields.map(([n]) => <th key={n}><button onClick={() => setSort({ n, up: sort?.n === n ? !sort.up : true })}>{label(n)}{sort?.n === n ? (sort.up ? " (A-Z)" : " (Z-A)") : ""}</button></th>)}{kind === "leaves" && <th>status</th>}<th>Actions</th></tr></thead>
+        <thead><tr>{fields.map(([n]) => <th key={n}><button onClick={() => setSort({ n, up: sort?.n === n ? !sort.up : true })}>{label(n)}{sort?.n === n ? (sort.up ? " (A-Z)" : " (Z-A)") : ""}</button></th>)}{(kind === "leaves" || kind === "comp-offs") && <th>status</th>}<th>Actions</th></tr></thead>
         <tbody>{visible.slice((Math.min(page, pages) - 1) * 10, Math.min(page, pages) * 10).map((r) => (
           <tr key={r.id}>
             {fields.map(([n]) => <td key={n} title={show(n, r[n])}>{n === "is_active" ? <span className={r[n] ? "badge ok" : "badge off"}>{r[n] ? "Active" : "Inactive"}</span> : show(n, r[n])}</td>)}
-            {kind === "leaves" && <td>{r.status}</td>}
+            {(kind === "leaves" || kind === "comp-offs") && <td>{r.status}{r.used_on ? ` (${r.used_on})` : ""}</td>}
             <td><button onClick={() => setView(r)}>View</button>{" "}{kind === "leaves" ? <>
               <button onClick={() => window.confirm("Approve this leave?") && act(`/leaves/${r.id}`, "PATCH", { status: "APPROVED" })}>Approve</button>{" "}
               <button className="danger" onClick={() => window.confirm("Reject this leave?") && act(`/leaves/${r.id}`, "PATCH", { status: "REJECTED" })}>Reject</button>
-            </> : kind === "comp-offs" ? "" : <>
+            </> : kind === "comp-offs" ? (r.status === "AVAILABLE" && <button onClick={() => {
+              const used_on = window.prompt("Approve this comp-off for which date? (YYYY-MM-DD)");
+              if (used_on) act(`/comp-offs/${r.id}/approve`, "POST", { used_on });
+            }}>Approve</button>) : <>
               <button onClick={() => { setStatus("all"); setEditing(r.id); setForm(Object.fromEntries(fields.map(([n]) => [n, String(r[n] ?? "")]))); }}>Edit</button>{" "}
               {r.is_active === false
                 ? <button onClick={() => window.confirm("Activate this record?") && act(`/admin/${kind}/${r.id}`, "PATCH", { is_active: true })}>Activate</button>

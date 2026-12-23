@@ -87,7 +87,7 @@ class OperatingRuleCreate(BaseModel):
     calendar_type: str = Field(default="WEEKDAYS_ONLY", pattern="^(ALL_DAYS|EXCEPT_HOLIDAYS|WEEKDAYS_ONLY|CUSTOM)$")
     works_sundays: bool = False
     works_public_holidays: bool = False
-    weekly_off_days: str = "6"
+    weekly_off_days: str = Field(default="", pattern=r"^([1-7](,[1-7])*)?$")
     effective_from: date | None = None
     effective_until: date | None = None
 
@@ -177,6 +177,10 @@ class CompOffCreate(BaseModel):
     earned_on: date
     expires_on: date | None = None
     notes: str | None = None
+
+
+class CompOffApprove(BaseModel):
+    used_on: date
 
 
 class CompOffOut(ORMModel):
