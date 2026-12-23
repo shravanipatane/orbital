@@ -10,7 +10,6 @@ class Settings(BaseSettings):
 
     manager_key: str = ""
     viewer_key: str = ""
-    auth_secret: str = ""
     frontend_origin: str = "http://localhost:5173"
 
     model_config = SettingsConfigDict(

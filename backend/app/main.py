@@ -17,8 +17,16 @@ async def lifespan(app: FastAPI):
 app=FastAPI(title=settings.app_name,version=settings.app_version,description='ORBITAL - Smart Workforce and Roster Management System',lifespan=lifespan)
 from fastapi import Request
 from fastapi.responses import JSONResponse
-from app.auth import guard, router as auth_router
-app.middleware('http')(guard)
+@app.middleware('http')
+async def require_manager(request: Request, call_next):
+    if request.method != 'OPTIONS' and request.url.path not in ('/', '/api/health'):
+        keys = [settings.manager_key]
+        if request.method in ('GET', 'HEAD'):
+            keys.append(settings.viewer_key)
+        sent = request.headers.get('x-api-key')
+        if not sent or sent not in keys:
+            return JSONResponse({'detail': 'A valid access key is required.'}, status_code=401)
+    return await call_next(request)
 app.add_middleware(CORSMiddleware,allow_origins=[settings.frontend_origin],allow_credentials=True,allow_methods=['*'],allow_headers=['*'])
 @app.get('/')
 def root(): return {'application':'ORBITAL','message':'Workforce Intelligence API is running.','version':settings.app_version}
@@ -26,7 +34,6 @@ def root(): return {'application':'ORBITAL','message':'Workforce Intelligence AP
 def health_check():
     with engine.connect() as connection: connection.execute(text('SELECT 1'))
     return {'status':'healthy','database':'connected','application':'ORBITAL'}
-app.include_router(auth_router,prefix='/api')
 app.include_router(employees.router,prefix='/api')
 app.include_router(pods.router,prefix='/api')
 app.include_router(operations_router,prefix='/api')
