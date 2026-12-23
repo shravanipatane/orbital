@@ -1,3 +1,4 @@
+import Automation from "./Automation";
 import Intelligence from "./Intelligence";
 import Observatory from "./Observatory";
 import ScheduleMatrix from "./ScheduleMatrix";
@@ -26,7 +27,8 @@ export default function MoonPanel({ moonId, onClose, planet, moons, onSelect }: 
   }, [onClose]);
   return createPortal(
     <Nav.Provider value={{ planet, moons, moon: moonId, select: onSelect }}>
-      {["ORBITAL Chat", "Insights", "Recommendations"].includes(moonId) ? <Intelligence key={moonId} moon={moonId} />
+      {["Workflow Engine", "Notifications", "Approvals", "Workload Distribution"].includes(moonId) ? <Automation key={moonId} moon={moonId} />
+        : ["ORBITAL Chat", "Insights", "Recommendations"].includes(moonId) ? <Intelligence key={moonId} moon={moonId} />
         : ["Process Directory", "Weekly-Off Rules"].includes(moonId) ? <SimpleDirectory key={moonId} moon={moonId} />
         : DATA[moonId] ? <DataManager key={moonId} initial={DATA[moonId]} />
         : ["Coverage Scanner", "Conflict Centre", "Resolution Lab"].includes(moonId) ? <ConflictRadar key={moonId} moon={moonId} />
