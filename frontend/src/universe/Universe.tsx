@@ -5,6 +5,7 @@ import { Html, OrbitControls, Stars } from "@react-three/drei";
 import * as THREE from "three";
 
 import Planet from "./Planet";
+import { moonNames } from "./moonConfig";
 import MoonPanel from "../MoonPanel";
 import { planets, type PlanetInfo } from "./planetData";
 
@@ -13,17 +14,7 @@ const ORBIT_SPEED = 0.035;
 
 const INITIAL_CAMERA_POSITION: [number, number, number] = [0, 14, 25];
 
-const workspaceFeatures: Record<string, string[]> = {
-  people: ["Employee Hub", "Availability", "Leave Station", "Comp-Off Orbit"],
-  teams: ["Pod Network", "Lead Station", "Team Workload"],
-  brands: ["Brand Registry", "Process Lab", "Resource Mapping"],
-  time: ["Calendar Control", "Holiday Station", "Rule Engine"],
-  roster: ["Monthly Planner", "Schedule Matrix", "Roster Versions"],
-  conflicts: ["Coverage Scanner", "Conflict Centre", "Resolution Lab"],
-  ai: ["ORBITAL Chat", "Insights", "Recommendations"],
-  analytics: ["Analytics", "Performance", "Export Station"],
-  automation: ["Workflow Engine", "Notifications", "Approvals"],
-};
+const workspaceFeatures = moonNames;
 
 function getOrbitalPosition(
   index: number,
@@ -51,7 +42,7 @@ function AnimatedPlanet({
   index: number;
   isSelected: boolean;
   onSelect: (planet: PlanetInfo) => void;
-  onSelectMoon: (moon: string) => void;
+  onSelectMoon: (moon: string, object?: THREE.Object3D) => void;
 }) {
   const groupRef = useRef<THREE.Group>(null);
 
@@ -78,13 +69,15 @@ function AnimatedPlanet({
 }
 
 function UniverseScene({
+  focusRef,
   selectedPlanet,
   onSelect,
   onSelectMoon,
 }: {
   selectedPlanet: PlanetInfo | null;
+  focusRef: { current: THREE.Object3D | null };
   onSelect: (planet: PlanetInfo) => void;
-  onSelectMoon: (moon: string) => void;
+  onSelectMoon: (moon: string, object?: THREE.Object3D) => void;
 }) {
   const controlsRef = useRef<any>(null);
   const foregroundStarsRef = useRef<THREE.Group>(null);
@@ -139,6 +132,10 @@ function UniverseScene({
       desiredCameraPosition.set(...INITIAL_CAMERA_POSITION);
     }
 
+    if (focusRef.current) {
+      focusRef.current.getWorldPosition(cameraTarget);
+      desiredCameraPosition.set(cameraTarget.x, cameraTarget.y + 0.6, cameraTarget.z + 2.6);
+    }
     camera.position.lerp(
       desiredCameraPosition,
       smoothness,
@@ -303,11 +300,15 @@ export default function Universe() {
     useState<string | null>(null);
 
   function handlePlanetSelect(planet: PlanetInfo) {
+    focusRef.current = null;
+    setFlying(null);
     setSelectedPlanet(planet);
     setSelectedMoon(null);
   }
 
   function returnToUniverse() {
+    focusRef.current = null;
+    setFlying(null);
     setSelectedPlanet(null);
     setSelectedMoon(null);
   }
@@ -316,12 +317,25 @@ export default function Universe() {
     ? workspaceFeatures[selectedPlanet.id] ?? []
     : [];
 
-  // Let the camera zoom play, then open the department workspace.
+  const focusRef = useRef<THREE.Object3D | null>(null);
+  const [flying, setFlying] = useState<string | null>(null);
+  function flyToMoon(moon: string, object?: THREE.Object3D) {
+    focusRef.current = object ?? null;
+    setFlying(moon);
+  }
+  function backToPlanet() {
+    focusRef.current = null;
+    setSelectedMoon(null);
+  }
   useEffect(() => {
-    if (!selectedPlanet) return;
-    const timer = window.setTimeout(() => setSelectedMoon((moon) => moon ?? workspaceFeatures[selectedPlanet.id][0]), 900);
+    if (!flying) return;
+    const timer = window.setTimeout(() => { setSelectedMoon(flying); setFlying(null); }, 900);
     return () => window.clearTimeout(timer);
-  }, [selectedPlanet]);
+  }, [flying]);
+  useEffect(() => {
+    window.addEventListener("ws-universe", returnToUniverse);
+    return () => window.removeEventListener("ws-universe", returnToUniverse);
+  }, []);
 
   return (
     <main className="relative h-screen w-full overflow-hidden bg-[#05040B] text-white">
@@ -341,7 +355,8 @@ export default function Universe() {
         <UniverseScene
           selectedPlanet={selectedPlanet}
           onSelect={handlePlanetSelect}
-          onSelectMoon={setSelectedMoon}
+          onSelectMoon={flyToMoon}
+          focusRef={focusRef}
         />
       </Canvas>
 
@@ -358,7 +373,7 @@ export default function Universe() {
 
         <p className="mt-2 text-xs tracking-wide text-violet-100/55 sm:text-sm">
           {selectedPlanet
-            ? selectedPlanet.name
+            ? `Universe > ${selectedPlanet.name}`
             : "Explore your universe of operations"}
         </p>
       </header>
@@ -408,7 +423,7 @@ export default function Universe() {
                   {selectedMoon}
                 </p>
 
-                <MoonPanel moonId={selectedMoon} onClose={returnToUniverse} planet={selectedPlanet.name} moons={features} onSelect={setSelectedMoon} />
+                <MoonPanel moonId={selectedMoon} onClose={backToPlanet} planet={selectedPlanet.name} moons={features} onSelect={setSelectedMoon} />
               </>
             ) : (
               <>

@@ -6,33 +6,24 @@ import * as THREE from "three";
 
 import type { PlanetInfo } from "./planetData";
 import { createPlanetTextures } from "./planetTextures";
+import { moonNames } from "./moonConfig";
 
 interface PlanetProps {
   planet: PlanetInfo;
   isSelected: boolean;
   onSelect: (planet: PlanetInfo) => void;
-  onSelectMoon: (moon: string) => void;
+  onSelectMoon: (moon: string, object?: THREE.Object3D) => void;
   position?: [number, number, number];
 }
 
-const moonNames: Record<string, string[]> = {
-  people: ["Employee Hub", "Availability", "Leave Station", "Comp-Off Orbit"],
-  teams: ["Pod Network", "Lead Station", "Team Workload"],
-  brands: ["Brand Registry", "Process Lab", "Resource Mapping"],
-  time: ["Calendar Control", "Holiday Station", "Rule Engine"],
-  roster: ["Monthly Planner", "Schedule Matrix", "Roster Versions"],
-  conflicts: ["Coverage Scanner", "Conflict Centre", "Resolution Lab"],
-  ai: ["ORBITAL Chat", "Insights", "Recommendations"],
-  analytics: ["Analytics", "Performance", "Export Station"],
-  automation: ["Workflow Engine", "Notifications", "Approvals"],
-};
+
 
 function MoonOrbit({
   planet,
   onSelectMoon,
 }: {
   planet: PlanetInfo;
-  onSelectMoon: (moon: string) => void;
+  onSelectMoon: (moon: string, object?: THREE.Object3D) => void;
 }) {
   const orbitRef = useRef<THREE.Group>(null);
   const moons = moonNames[planet.id] ?? [];
@@ -44,6 +35,7 @@ function MoonOrbit({
   useFrame((_, delta) => {
     if (orbitRef.current) {
       orbitRef.current.rotation.y += delta * 0.12;
+      orbitRef.current.scale.setScalar(Math.min(1, orbitRef.current.scale.x + delta * 1.2));
     }
   });
 
@@ -59,7 +51,7 @@ function MoonOrbit({
   );
 
   return (
-    <group ref={orbitRef} rotation={[0.38, 0, -0.15]}>
+    <group ref={orbitRef} scale={0.01} rotation={[0.38, 0, -0.15]}>
 
       {/* Elliptical orbital path */}
       <mesh scale={[1, 1, orbitDepth]}>
@@ -87,9 +79,12 @@ function MoonOrbit({
             <mesh
               castShadow
               receiveShadow
+              onPointerOver={(event) => { event.stopPropagation(); event.object.scale.setScalar(1.35); document.body.style.cursor = "pointer"; }}
+              onPointerOut={(event) => { event.object.scale.setScalar(1); document.body.style.cursor = "auto"; }}
               onClick={(event) => {
                 event.stopPropagation();
-                onSelectMoon(moon);
+                document.body.style.cursor = "auto";
+                onSelectMoon(moon, event.object);
               }}
             >
               <sphereGeometry args={[moonSize, 48, 48]} />
