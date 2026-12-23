@@ -111,7 +111,7 @@ export default function Login({ children }: { children: ReactNode }) {
   if (user && !reset) return <>
     {children}
     <details style={{ position: "fixed", right: 16, top: 16, zIndex: 70, ...box }}>
-      <summary style={{ cursor: "pointer" }}>{user.full_name} ({user.role})</summary>
+      <summary style={{ cursor: "pointer" }}>Account</summary>
       <p style={{ margin: "8px 0" }}>{user.email}</p>
       {user.role === "admin" && <button style={box} onClick={() => setManage(true)}>Manage users</button>}{" "}
       <button style={box} onClick={async () => { await auth("logout"); location.reload(); }}>Log out</button>
