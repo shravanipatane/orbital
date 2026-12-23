@@ -1,3 +1,4 @@
+import Observatory from "./Observatory";
 import ScheduleMatrix from "./ScheduleMatrix";
 import ConflictRadar from "./ConflictRadar";
 import Shell, { Nav } from "./Shell";
@@ -27,6 +28,7 @@ export default function MoonPanel({ moonId, onClose, planet, moons, onSelect }: 
         : ["Coverage Scanner", "Conflict Centre", "Resolution Lab"].includes(moonId) ? <ConflictRadar key={moonId} moon={moonId} />
         : OPERATIONS.includes(moonId) ? <Operations />
         : moonId === "Schedule Matrix" ? <ScheduleMatrix />
+        : ["Analytics", "Performance", "Export Station"].includes(moonId) ? <Observatory key={moonId} moon={moonId} />
         : REPORTS.includes(moonId) ? <Reports />
         : <Shell title={moonId} subtitle="Incomplete feature"><p className="card">This module is not built yet.</p></Shell>}
     </Nav.Provider>,
