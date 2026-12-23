@@ -94,7 +94,15 @@ export default function Intelligence({ moon }: { moon: string }) {
         </div>
       </> : !message && <div className="grid">
         {(moon === "Insights" ? insights : actions).map(([title, why]) =>
-          <div key={title} className="card"><h2>{title}</h2><p>{why}</p></div>)}
+          {
+            if (moon === "Insights") return <div key={title} className="card"><h2>{title}</h2><p>{why}</p></div>;
+            const level = title.startsWith("Review staffing") ? "High" : title.startsWith("Check") ? "Low" : "Medium";
+            const names = why.startsWith("No assignments for: ") ? why.slice(20, -1).split(", ") : [];
+            return <div key={title} className={"card rec-card " + level}>
+              <span className="badge">{level} priority</span><h2>{title}</h2>
+              {names.length ? <><p>{names.length} people have no assignments:</p><div className="chips">{names.map((n) => <span key={n}>{n}</span>)}</div></> : <p>{why}</p>}
+            </div>;
+          })}
         {moon === "Recommendations" && !actions.length && <p className="muted">No actions suggested for this roster.</p>}
       </div>}
     </Shell>
