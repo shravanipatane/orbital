@@ -1,35 +1,24 @@
-
-import { useEffect, useState } from "react";
-import { checkBackend } from "./services/api";
-import "./App.css";
+import { useState } from "react";
+import Universe from "./universe/Universe";
+import Operations from "./Operations";
+import DataManager from "./DataManager";
+import Login from "./Login";
 
 function App() {
-  const [status, setStatus] = useState("Connecting...");
-
-  useEffect(() => {
-    checkBackend()
-      .then(() => setStatus("Backend connected"))
-      .catch(() => setStatus("Backend unavailable"));
-  }, []);
-
+  const [open, setOpen] = useState(false);
+  const [data, setData] = useState(false);
   return (
-    <main className="min-h-screen flex flex-col items-center justify-center bg-[#080612] text-white">
-      <p className="text-sm tracking-[0.5em] text-violet-300">
-        WORKFORCE INTELLIGENCE
-      </p>
-
-      <h1 className="mt-4 text-6xl font-bold tracking-widest">
-        ORBITAL
-      </h1>
-
-      <p className="mt-4 text-gray-400">
-        Your universe of workforce operations.
-      </p>
-
-      <div className="mt-8 rounded-xl border border-violet-500/30 bg-violet-500/10 px-6 py-3">
-        {status}
-      </div>
-    </main>
+    <Login>
+      <Universe />
+      {open && <Operations />}
+      {data && <DataManager />}
+      <button onClick={() => { setData(!data); setOpen(false); }} style={{ position: "fixed", left: 16, bottom: 16, zIndex: 60, padding: "10px 16px", borderRadius: 20, background: "#0e7490", color: "white" }}>
+        {data ? "Close data" : "Manage data"}
+      </button>
+      <button onClick={() => setOpen(!open)} style={{ position: "fixed", right: 16, bottom: 16, zIndex: 60, padding: "10px 16px", borderRadius: 20, background: "#7c3aed", color: "white" }}>
+        {open ? "Back to universe" : "Roster operations"}
+      </button>
+    </Login>
   );
 }
 

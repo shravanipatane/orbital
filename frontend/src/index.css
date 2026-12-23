@@ -25,3 +25,377 @@ body {
   overflow-x: hidden;
   background: #080612;
 }
+
+/* ORBITAL atmospheric background */
+
+.aurora-background {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      ellipse at 50% 45%,
+      rgba(79, 35, 125, 0.28),
+      transparent 55%
+    ),
+    #080612;
+}
+
+.aurora-background::before,
+.aurora-background::after {
+  content: "";
+  position: absolute;
+  width: 130%;
+  height: 75%;
+  left: -15%;
+  top: 5%;
+  filter: blur(75px);
+  opacity: 0.45;
+  transform-origin: center;
+  pointer-events: none;
+}
+
+.aurora-background::before {
+  background:
+    radial-gradient(
+      ellipse at 25% 55%,
+      rgba(157, 76, 255, 0.55),
+      transparent 45%
+    ),
+    radial-gradient(
+      ellipse at 70% 35%,
+      rgba(36, 203, 218, 0.30),
+      transparent 45%
+    );
+
+  animation: aurora-drift 16s ease-in-out infinite alternate;
+}
+
+.aurora-background::after {
+  background:
+    radial-gradient(
+      ellipse at 45% 45%,
+      rgba(93, 52, 200, 0.40),
+      transparent 48%
+    ),
+    radial-gradient(
+      ellipse at 80% 65%,
+      rgba(255, 88, 178, 0.17),
+      transparent 40%
+    );
+
+  animation: aurora-drift-reverse 21s ease-in-out infinite alternate;
+}
+
+@keyframes aurora-drift {
+  0% {
+    transform: translate(-4%, -3%) rotate(-5deg) scale(0.95);
+  }
+
+  50% {
+    transform: translate(3%, 5%) rotate(4deg) scale(1.08);
+  }
+
+  100% {
+    transform: translate(-1%, 2%) rotate(-2deg) scale(1);
+  }
+}
+
+@keyframes aurora-drift-reverse {
+  0% {
+    transform: translate(4%, 3%) rotate(5deg) scale(1.05);
+  }
+
+  100% {
+    transform: translate(-3%, -4%) rotate(-4deg) scale(0.95);
+  }
+}
+
+/* Planet workspace */
+
+.planet-workspace {
+  --planet-accent: #B56BFF;
+
+  position: absolute;
+  z-index: 10;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  width: min(94%, 760px);
+  max-height: 65vh;
+  overflow-y: auto;
+  padding: 24px;
+  border: 1px solid color-mix(
+    in srgb,
+    var(--planet-accent) 40%,
+    transparent
+  );
+  border-radius: 24px;
+  color: #fff;
+  background: rgba(15, 11, 29, 0.88);
+  backdrop-filter: blur(24px);
+  box-shadow:
+    0 0 40px color-mix(
+      in srgb,
+      var(--planet-accent) 12%,
+      transparent
+    ),
+    0 20px 70px rgba(0, 0, 0, 0.4);
+  animation: workspace-enter 450ms ease-out both;
+}
+
+@keyframes workspace-enter {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 20px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+.workspace-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.workspace-eyebrow {
+  color: var(--planet-accent);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+}
+
+.workspace-heading h2 {
+  margin-top: 8px;
+  font-size: clamp(22px, 4vw, 32px);
+  font-weight: 700;
+}
+
+.workspace-subtitle,
+.workspace-muted {
+  margin-top: 6px;
+  color: #a9a2bb;
+  font-size: 13px;
+}
+
+.universe-return {
+  flex-shrink: 0;
+  border: 1px solid rgba(255,255,255,0.15);
+  border-radius: 12px;
+  padding: 10px 14px;
+  color: white;
+  font-size: 12px;
+  transition: 200ms ease;
+}
+
+.universe-return:hover {
+  border-color: var(--planet-accent);
+  background: color-mix(
+    in srgb,
+    var(--planet-accent) 15%,
+    transparent
+  );
+}
+
+.workspace-intro {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  margin-top: 24px;
+  padding: 20px;
+  border: 1px solid rgba(255,255,255,0.07);
+  border-radius: 18px;
+  background: linear-gradient(
+    110deg,
+    color-mix(in srgb, var(--planet-accent) 14%, transparent),
+    rgba(255,255,255,0.02)
+  );
+}
+
+.workspace-intro h3 {
+  max-width: 470px;
+  margin-top: 7px;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.workspace-orb {
+  width: 62px;
+  height: 62px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--planet-accent);
+  border-radius: 50%;
+  box-shadow: 0 0 28px color-mix(
+    in srgb,
+    var(--planet-accent) 35%,
+    transparent
+  );
+}
+
+.workspace-orb-inner {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--planet-accent);
+  box-shadow: 0 0 20px var(--planet-accent);
+}
+
+.workspace-content {
+  margin-top: 24px;
+}
+
+.workspace-section-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 14px;
+  gap: 10px;
+}
+
+.workspace-section-heading h3 {
+  margin-top: 5px;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.workspace-count {
+  color: #aaa1ba;
+  font-size: 10px;
+  letter-spacing: 0.15em;
+}
+
+.moon-card:hover {
+  transform: translateY(-2px);
+}
+
+.workspace-selection {
+  margin-top: 18px;
+  padding: 17px;
+  border-left: 2px solid var(--planet-accent);
+  border-radius: 4px 14px 14px 4px;
+  background: rgba(255,255,255,0.045);
+}
+
+.workspace-selection h3 {
+  margin-top: 7px;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.workspace-selection p:not(.workspace-eyebrow) {
+  margin-top: 5px;
+  color: #c1bbcf;
+  font-size: 13px;
+}
+
+.workspace-selection span {
+  display: block;
+  margin-top: 10px;
+  color: #8e879d;
+  font-size: 11px;
+}
+
+/* Distinct planetary workspace identities */
+
+.workspace-people .workspace-intro {
+  background-image: linear-gradient(
+    110deg,
+    rgba(181, 107, 255, 0.16),
+    transparent
+  );
+}
+
+.workspace-teams .workspace-intro {
+  background-image: linear-gradient(
+    110deg,
+    rgba(85, 200, 255, 0.16),
+    transparent
+  );
+}
+
+.workspace-brands .workspace-intro {
+  background-image: linear-gradient(
+    110deg,
+    rgba(255, 124, 184, 0.16),
+    transparent
+  );
+}
+
+.workspace-calendar .workspace-intro {
+  background-image: linear-gradient(
+    110deg,
+    rgba(125, 232, 210, 0.16),
+    transparent
+  );
+}
+
+.workspace-roster .workspace-intro {
+  background-image: linear-gradient(
+    110deg,
+    rgba(255, 212, 119, 0.16),
+    transparent
+  );
+}
+
+.workspace-risk .workspace-intro {
+  background-image: linear-gradient(
+    110deg,
+    rgba(255, 111, 120, 0.16),
+    transparent
+  );
+}
+
+.workspace-intelligence .workspace-intro {
+  background-image: linear-gradient(
+    110deg,
+    rgba(169, 154, 255, 0.16),
+    transparent
+  );
+}
+
+.workspace-analytics .workspace-intro {
+  background-image: linear-gradient(
+    110deg,
+    rgba(101, 183, 255, 0.16),
+    transparent
+  );
+}
+
+.workspace-automation .workspace-intro {
+  background-image: linear-gradient(
+    110deg,
+    rgba(255, 172, 118, 0.16),
+    transparent
+  );
+}
+
+@media (max-width: 600px) {
+  .planet-workspace {
+    bottom: 10px;
+    max-height: 68vh;
+    padding: 16px;
+  }
+
+  .workspace-intro {
+    align-items: flex-start;
+    padding: 14px;
+  }
+
+  .workspace-orb {
+    width: 42px;
+    height: 42px;
+  }
+
+  .workspace-orb-inner {
+    width: 20px;
+    height: 20px;
+  }
+}

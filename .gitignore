@@ -1,21 +1,52 @@
-# Python
-__pycache__/
-*.py[cod]
-.venv/
-.pytest_cache/
-
 # Secrets
 .env
 .env.*
 !.env.example
+!**/.env.example
 
-# Frontend
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Node
 node_modules/
 dist/
+.vite/
 
-# Generated files
+# IDE and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Logs
 *.log
 
-# Editor
-.vscode/
-.DS_Store
+# orbital
+.env
+.venv/
+node_modules/
+dist/
+logs/
+backups/
+backend-backup-*/
+*.log
+orbital-current-data.json
+orbital-source.txt
+
+# publish
+.env
+.env.*
+!.env.example
+__pycache__/
+*.zip
+/*.ps1
+/app/
+backups/
+logs/
+backend-backup-*/
+orbital-source*.txt
+orbital-current-data.json
