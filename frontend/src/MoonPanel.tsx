@@ -1,3 +1,4 @@
+import ConflictRadar from "./ConflictRadar";
 import Shell, { Nav } from "./Shell";
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
@@ -22,6 +23,7 @@ export default function MoonPanel({ moonId, onClose, planet, moons, onSelect }: 
   return createPortal(
     <Nav.Provider value={{ planet, moons, moon: moonId, select: onSelect }}>
       {DATA[moonId] ? <DataManager key={moonId} initial={DATA[moonId]} />
+        : ["Coverage Scanner", "Conflict Centre", "Resolution Lab"].includes(moonId) ? <ConflictRadar key={moonId} moon={moonId} />
         : OPERATIONS.includes(moonId) ? <Operations />
         : REPORTS.includes(moonId) ? <Reports />
         : <Shell title={moonId} subtitle="Incomplete feature"><p className="card">This module is not built yet.</p></Shell>}
