@@ -83,3 +83,5 @@ body.ws-open #root main * { visibility: hidden !important; }
 .ws .rec-card.Low .badge { background: #082f49; color: #7dd3fc; }
 .ws .chips { display: flex; flex-wrap: wrap; gap: 6px; max-height: 180px; overflow: auto; }
 .ws .chips span { padding: 2px 10px; border-radius: 99px; background: #222852; font-size: 12px; }
+
+body[data-role="viewer"] .ws button.primary, body[data-role="viewer"] .ws button.danger { display: none; }
