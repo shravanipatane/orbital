@@ -6,7 +6,7 @@ type Row = Record<string, any>;
 let lastRoster = 0;
 
 async function call(path: string, method = "GET", body?: object) {
-  const res = await fetch(ROOT + path, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+  const res = await fetch(ROOT + path, { method, headers: { "Content-Type": "application/json", "X-API-Key": sessionStorage.getItem("mk") || "" }, body: body ? JSON.stringify(body) : undefined });
   const data = await res.json();
   if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Request failed");
   return data;

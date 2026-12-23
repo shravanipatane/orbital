@@ -1,5 +1,5 @@
-import Shell from "./Shell";
-import { useEffect, useState } from "react";
+import Shell, { Nav } from "./Shell";
+import { useContext, useEffect, useState } from "react";
 
 const API = `${import.meta.env.VITE_API_BASE_URL || "http://localhost:8000"}/api`;
 // field:type  (n = number, d = date, b = true/false, t = text)
@@ -21,6 +21,10 @@ const TYPES: Record<string, string> = {
 
 export default function DataManager({ initial = "employees" }: { initial?: string }) {
   const [kind, setKind] = useState(initial);
+  const nav = useContext(Nav);
+  const [view, setView] = useState<any>(null);
+  const [sort, setSort] = useState<{ n: string; up: boolean } | null>(null);
+  const [tick, setTick] = useState(0);
   const [rows, setRows] = useState<any[]>([]);
   const [form, setForm] = useState<Record<string, string>>({});
   const [editing, setEditing] = useState(0);
@@ -49,7 +53,8 @@ export default function DataManager({ initial = "employees" }: { initial?: strin
   useEffect(() => {
     setForm({}); setEditing(0); setRows([]); setMessage("");
     call(listPath(kind)).then(setRows).catch((e) => setMessage(e.message));
-  }, [kind]);
+  }, [kind, tick]);
+  useEffect(() => { setView(null); setSort(null); }, [kind]);
 
   function save() {
     const body: Record<string, unknown> = {};
@@ -86,15 +91,16 @@ export default function DataManager({ initial = "employees" }: { initial?: strin
   const visible = rows.filter((r) =>
     (status === "all" || String(r.is_active) === status) &&
     fields.map(([n]) => show(n, r[n])).join(" ").toLowerCase().includes(search.toLowerCase()));
+  if (sort) visible.sort((a, b) => show(sort.n, a[sort.n]).localeCompare(show(sort.n, b[sort.n]), undefined, { numeric: true }) * (sort.up ? 1 : -1));
   const pages = Math.max(1, Math.ceil(visible.length / 10));
 
   return (
     <Shell title="Manage data" subtitle="Add, edit and search your workforce records">
-      <div className="bar">
+      {!nav && <div className="bar">
         <label>Records<select value={kind} onChange={(e) => setKind(e.target.value)}>
           {Object.keys(TYPES).map((k) => <option key={k} value={k}>{k.replace(/-/g, " ")}</option>)}
         </select></label>
-      </div>
+      </div>}
       {(adding || editing > 0) && <div className="modal" role="dialog" aria-modal="true">
       <form className="card" onSubmit={(e) => { e.preventDefault(); save(); }}>
         <div className="grid">{fields.map(([name, type]) => {
@@ -130,19 +136,26 @@ export default function DataManager({ initial = "employees" }: { initial?: strin
           ? [["Active", rows.filter((r) => r.is_active).length], ["Inactive", rows.filter((r) => !r.is_active).length]] : [])].map(([k, v]) =>
           <div key={k} className="card stat"><span className="muted">{k}</span><b>{v}</b></div>)}
       </div>
+      {view && <div className="card">
+        {fields.map(([n]) => <p key={n}><span className="muted">{label(n)}: </span>{show(n, view[n])}</p>)}
+        <button onClick={() => setView(null)}>Close</button>
+      </div>}
+      <div className="bar"><button onClick={() => setTick((t) => t + 1)}>Refresh</button></div>
       <h2>Records</h2>
       <div className="scroll"><table>
-        <thead><tr>{fields.map(([n]) => <th key={n}>{label(n)}</th>)}{kind === "leaves" && <th>status</th>}<th>Actions</th></tr></thead>
+        <thead><tr>{fields.map(([n]) => <th key={n}><button onClick={() => setSort({ n, up: sort?.n === n ? !sort.up : true })}>{label(n)}{sort?.n === n ? (sort.up ? " (A-Z)" : " (Z-A)") : ""}</button></th>)}{kind === "leaves" && <th>status</th>}<th>Actions</th></tr></thead>
         <tbody>{visible.slice((Math.min(page, pages) - 1) * 10, Math.min(page, pages) * 10).map((r) => (
           <tr key={r.id}>
             {fields.map(([n]) => <td key={n} title={show(n, r[n])}>{n === "is_active" ? <span className={r[n] ? "badge ok" : "badge off"}>{r[n] ? "Active" : "Inactive"}</span> : show(n, r[n])}</td>)}
             {kind === "leaves" && <td>{r.status}</td>}
-            <td>{kind === "leaves" ? <>
-              <button onClick={() => act(`/leaves/${r.id}`, "PATCH", { status: "APPROVED" })}>Approve</button>{" "}
-              <button className="danger" onClick={() => act(`/leaves/${r.id}`, "PATCH", { status: "REJECTED" })}>Reject</button>
+            <td><button onClick={() => setView(r)}>View</button>{" "}{kind === "leaves" ? <>
+              <button onClick={() => window.confirm("Approve this leave?") && act(`/leaves/${r.id}`, "PATCH", { status: "APPROVED" })}>Approve</button>{" "}
+              <button className="danger" onClick={() => window.confirm("Reject this leave?") && act(`/leaves/${r.id}`, "PATCH", { status: "REJECTED" })}>Reject</button>
             </> : kind === "comp-offs" ? "" : <>
               <button onClick={() => { setStatus("all"); setEditing(r.id); setForm(Object.fromEntries(fields.map(([n]) => [n, String(r[n] ?? "")]))); }}>Edit</button>{" "}
-              <button className="danger" onClick={() => window.confirm("Remove or deactivate this record?") && act(`/admin/${kind}/${r.id}`, "DELETE")}>Remove</button>
+              {r.is_active === false
+                ? <button onClick={() => window.confirm("Activate this record?") && act(`/admin/${kind}/${r.id}`, "PATCH", { is_active: true })}>Activate</button>
+                : kind !== "operating-rules" && <button className="danger" onClick={() => window.confirm("Remove or deactivate this record?") && act(`/admin/${kind}/${r.id}`, "DELETE")}>{"is_active" in r ? "Deactivate" : "Remove"}</button>}
             </>}</td>
           </tr>
         ))}</tbody>

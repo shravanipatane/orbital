@@ -4,7 +4,7 @@ import Shell from "./Shell";
 const API = `${import.meta.env.VITE_API_BASE_URL || "http://localhost:8000"}/api`;
 type Row = Record<string, any>;
 const call = async (path: string, method = "GET"): Promise<any> => {
-  const res = await fetch(API + path, { method });
+  const res = await fetch(API + path, { method, headers: { "X-API-Key": sessionStorage.getItem("mk") || "" } });
   if (!res.ok) throw new Error(`Request failed: ${path}`);
   return res.json();
 };

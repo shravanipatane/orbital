@@ -17,7 +17,14 @@ React front end, FastAPI back end, PostgreSQL. A deterministic scheduler builds 
 5. **Insufficient staffing:** hard rules are never relaxed; the gap is reported. Employee preferences are not modelled yet.
 6. **Automation and control:** generation, checking and suggestions are automatic. Backup approval and edits stay with the manager, who knows client context.
 7. **Double the size:** add pagination, indexes, background generation, migrations and an optimiser such as OR-Tools.
-8. **One more week:** user roles, planet workspaces, fair weekly-off planning and backup deduplication.
+8. **One more week:** user roles, fair weekly-off planning and backup deduplication.
+
+## What is implemented
+- Universe, planet and moon navigation across nine planets.
+- Data screens with add, edit, view, search, sorting and pagination. Leave has approve and reject; comp-off records can be added and viewed.
+- Roster generation, schedule matrix, versions, coverage, conflicts, backup approval and CSV export.
+- AI Intelligence is rule-based. No AI model is connected.
+- Workflows run manually. Notifications come from live records; read state stays in the browser.
 
 ## Known limitations
-One shared manager key, reads are open, no migrations, a part-time backup counts as a full person.
+One shared manager key, reads are open, no migrations, a part-time backup counts as a full person. Process Directory and Weekly-Off Rules are read only. There are no automated frontend tests.
