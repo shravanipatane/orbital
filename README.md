@@ -26,5 +26,11 @@ React front end, FastAPI back end, PostgreSQL. A deterministic scheduler builds 
 - AI Intelligence is rule-based. No AI model is connected.
 - Workflows run manually. Notifications come from live records; read state stays in the browser.
 
+## Sign in and roles
+Set AUTH_SECRET (32+ random characters), DATABASE_URL and FRONTEND_ORIGIN in the backend, and VITE_API_BASE_URL in the frontend.
+Create the first admin: `cd backend; .\.venv\Scripts\python.exe -m scripts.create_admin`.
+Viewer reads and exports. Manager can also change workforce data. Admin can also manage users.
+Forgot password: an Admin issues a 30-minute reset link.
+
 ## Known limitations
-One shared manager key, reads are open, no migrations, a part-time backup counts as a full person. Process Directory and Weekly-Off Rules are read only. There are no automated frontend tests.
+No email sending, no migration tool, login lockout is per account only. Some edit buttons still show to Viewers; the server refuses the action.
