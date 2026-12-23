@@ -28,7 +28,6 @@ export default function DataManager({ initial = "employees" }: { initial?: strin
   const [rows, setRows] = useState<any[]>([]);
   const [form, setForm] = useState<Record<string, string>>({});
   const [editing, setEditing] = useState(0);
-  const [key] = useState(() => sessionStorage.getItem("mk") || "");
   const [message, setMessage] = useState("");
   const fields = TYPES[kind].split(" ").map((f) => f.split(":"));
   const listPath = (k: string) => (k === "employees" || k === "pods" ? `/${k}/` : `/${k}`);
@@ -36,7 +35,7 @@ export default function DataManager({ initial = "employees" }: { initial?: strin
   async function call(path: string, method = "GET", body?: object) {
     const res = await fetch(API + path, {
       method,
-      headers: { "Content-Type": "application/json", "X-API-Key": key },
+      headers: { "Content-Type": "application/json" },
       body: body ? JSON.stringify(body) : undefined,
     });
     const data = await res.json();

@@ -1,6 +1,6 @@
 body.ws-open #root main { visibility: hidden !important; }
 body.ws-open #root main * { visibility: hidden !important; }
-.ws { position: fixed; inset: 0; z-index: 2147483647; overflow: auto; padding: 24px clamp(12px, 4vw, 48px) 64px; color: #e8ecff; font: 14px/1.5 system-ui, sans-serif;
+.ws { position: fixed; inset: 0; z-index: 2147483646; overflow: auto; padding: 24px clamp(12px, 4vw, 48px) 64px; color: #e8ecff; font: 14px/1.5 system-ui, sans-serif;
   background: radial-gradient(900px 400px at 85% -10%, #4c1d9555, transparent), radial-gradient(700px 400px at -10% 20%, #0e749044, transparent), #080b1f; }
 .ws header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
 .ws h1 { font-size: 26px; font-weight: 650; } .ws h2 { font-size: 17px; font-weight: 600; margin: 24px 0 8px; } .ws header p, .ws .muted { color: #a5adcf; }
@@ -85,3 +85,4 @@ body.ws-open #root main * { visibility: hidden !important; }
 .ws .chips span { padding: 2px 10px; border-radius: 99px; background: #222852; font-size: 12px; }
 
 body[data-role="viewer"] .ws button.primary, body[data-role="viewer"] .ws button.danger { display: none; }
+body[data-role="viewer"] .ws table td button:not(.primary):not(.danger) { display: none; }

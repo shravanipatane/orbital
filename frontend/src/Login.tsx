@@ -60,7 +60,7 @@ function Users({ close }: { close: () => void }) {
   };
   useEffect(() => { run(async () => {}); }, []);
   return (
-    <div style={{ position: "fixed", inset: 0, zIndex: 100, overflow: "auto", padding: 32, background: "#070a1c", color: "#e8e6ff" }}>
+    <div style={{ position: "fixed", inset: 0, zIndex: 2147483647, overflow: "auto", padding: 32, background: "#070a1c", color: "#e8e6ff" }}>
       <button style={box} onClick={close}>Close</button>
       <h1 style={{ fontSize: 26, margin: "16px 0" }}>User Management</h1>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
