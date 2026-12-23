@@ -134,7 +134,7 @@ export default function ScheduleMatrix() {
           <td><b>{e.full_name}</b><br /><span className="muted">{e.employee_code} | {pods[e.pod_id] ?? "No pod"}<br />{e.designation} | {load[e.id] ?? 0} assigned</span></td>
           {days.map((d) => {
             const c = cell(e, d);
-            return <td key={d}><button className={c.css} title={[c.title, ...c.notes].join("\n")} onClick={() => setPicked({ ...c, who: e.full_name, day: d })}>{c.title}</button></td>;
+            return <td key={d}><button className={c.css} style={c.kind === "assigned" ? { background: `hsl(${(c.mine[0].brand_process_id * 67) % 360} 55% 28%)`, borderColor: `hsl(${(c.mine[0].brand_process_id * 67) % 360} 75% 60%)` } : undefined} title={[c.title, ...c.notes].join("\n")} onClick={() => setPicked({ ...c, who: e.full_name, day: d })}>{c.title}</button></td>;
           })}
         </tr>)}</tbody>
       </table></div>

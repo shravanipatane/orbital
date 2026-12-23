@@ -40,3 +40,38 @@ body.ws-open #root main * { visibility: hidden !important; }
 .ws .badge.ok { background: #064e3b; color: #6ee7b7; } .ws .badge.off { background: #4c0519; color: #fda4af; }
 .ws .pager { display: flex; gap: 12px; align-items: center; justify-content: flex-end; margin-top: 12px; }
 @media (max-width: 800px) { .ws .with-side { grid-template-columns: minmax(0, 1fr); } .ws aside h2 { display: none; } .ws aside nav { flex-direction: row; overflow-x: auto; } }
+/* visual-pass */
+.ws { --a: #8b5cf6; --b: #22d3ee; background: radial-gradient(900px 500px at 90% -10%, color-mix(in srgb, var(--a) 30%, transparent), transparent), radial-gradient(700px 500px at -10% 40%, color-mix(in srgb, var(--b) 18%, transparent), transparent), #070a1c; }
+.ws[data-planet="People Galaxy"] { --a: #a855f7; --b: #f472b6; }
+.ws[data-planet="Team Nebula"] { --a: #6366f1; --b: #38bdf8; }
+.ws[data-planet="Brand Constellation"] { --a: #d946ef; --b: #fbbf24; }
+.ws[data-planet="Time Dimension"] { --a: #0ea5e9; --b: #2dd4bf; }
+.ws[data-planet="Conflict Radar"] { --a: #f43f5e; --b: #fb923c; }
+.ws[data-planet="AI Intelligence"] { --a: #7c3aed; --b: #22d3ee; }
+.ws[data-planet="Data Observatory"] { --a: #2563eb; --b: #34d399; }
+.ws[data-planet="Automation Station"] { --a: #059669; --b: #a3e635; }
+.ws main h1 { font-size: 30px; letter-spacing: -.01em; background: linear-gradient(90deg, #fff, var(--b)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.ws main h1::before { content: "\2726  "; color: var(--a); -webkit-text-fill-color: var(--a); }
+.ws .card { border-color: color-mix(in srgb, var(--a) 35%, #2a3160); background: linear-gradient(160deg, color-mix(in srgb, var(--a) 14%, #111633), #0e1230dd); box-shadow: 0 12px 30px #0006, inset 0 1px 0 #ffffff12; }
+.ws .grid > .card { transition: transform .18s, border-color .18s; animation: rise .35s ease both; }
+.ws .grid > .card:hover { transform: translateY(-3px); border-color: var(--b); }
+.ws .stat { position: relative; overflow: hidden; }
+.ws .stat::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: linear-gradient(90deg, var(--a), var(--b)); }
+.ws .stat b { font-size: 30px; color: var(--b); }
+.ws .card h2 { margin-top: 0; }
+.ws button { transition: filter .15s, border-color .15s; }
+.ws button:hover:not(:disabled) { filter: brightness(1.25); border-color: var(--b); }
+.ws button.primary, .ws aside button[aria-current] { background: linear-gradient(90deg, var(--a), color-mix(in srgb, var(--a) 55%, #111633)); border-color: var(--a); }
+.ws .scroll { border-color: color-mix(in srgb, var(--a) 30%, #2a3160); background: #0c102bcc; box-shadow: 0 12px 30px #0005; }
+.ws th { background: color-mix(in srgb, var(--a) 22%, #121735); font-size: 12px; letter-spacing: .04em; }
+.ws th button { background: transparent; border: 0; padding: 0; font-weight: 700; }
+.ws tbody tr:nth-child(even) { background: #ffffff06; }
+.ws tbody tr:hover { background: color-mix(in srgb, var(--a) 14%, transparent); }
+.ws progress { appearance: none; height: 8px; border: 0; border-radius: 99px; overflow: hidden; background: #222852; vertical-align: middle; }
+.ws progress::-webkit-progress-bar { background: #222852; }
+.ws progress::-webkit-progress-value { background: linear-gradient(90deg, var(--a), var(--b)); }
+.ws .msg { margin-bottom: 14px; }
+.ws .msg b { display: block; width: fit-content; max-width: 80%; margin-left: auto; padding: 8px 14px; border-radius: 14px 14px 2px 14px; background: var(--a); }
+.ws .msg p { width: fit-content; max-width: 85%; margin-bottom: 0; padding: 10px 14px; border-radius: 14px 14px 14px 2px; background: #1b2150; line-height: 1.8; }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .ws * { animation: none !important; transition: none !important; } }

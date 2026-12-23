@@ -13,7 +13,7 @@ export default function Shell({ title, subtitle, children }: { title: string; su
     return () => { if (--openCount === 0) document.body.classList.remove("ws-open"); };
   }, []);
   return createPortal(
-    <div className="ws">
+    <div className="ws" data-planet={nav?.planet}>
       <div className="topbar">
         <span className="brand"><img src="/orbital-logo.png" alt="" />ORBITAL</span>
         <span className="muted"><button onClick={() => window.dispatchEvent(new Event(nav ? "ws-universe" : "ws-close"))}>Universe</button>{nav ? ` > ${nav.planet} > ${nav.moon}` : ` > ${title}`}</span>

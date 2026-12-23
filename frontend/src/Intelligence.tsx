@@ -87,7 +87,7 @@ export default function Intelligence({ moon }: { moon: string }) {
       {moon === "ORBITAL Chat" ? <>
         <div className="bar">{["Coverage gaps", "Open conflicts", "Who has the most workload?", "Who is unassigned?"].map((q) =>
           <button key={q} disabled={!!message} onClick={() => ask(q)}>{q}</button>)}</div>
-        {chat.map(([q, a], i) => <div key={i} className="card" style={{ marginBottom: 8 }}><b>You: {q}</b><p>{a}</p></div>)}
+        {chat.map(([q, a], i) => <div key={i} className="card msg"><b>You: {q}</b><p>{a}</p></div>)}
         <div className="bar">
           <label style={{ flex: 1 }}>Question<input value={question} onChange={(e) => setQuestion(e.target.value)} onKeyDown={(e) => e.key === "Enter" && ask(question)} /></label>
           <button className="primary" disabled={!!message} onClick={() => ask(question)}>Ask</button>
