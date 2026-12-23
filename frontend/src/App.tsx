@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Universe from "./universe/Universe";
 import Operations from "./Operations";
 import DataManager from "./DataManager";
@@ -7,6 +7,11 @@ import Login from "./Login";
 function App() {
   const [open, setOpen] = useState(false);
   const [data, setData] = useState(false);
+  useEffect(() => {
+    const close = () => { setOpen(false); setData(false); };
+    window.addEventListener("ws-close", close);
+    return () => window.removeEventListener("ws-close", close);
+  }, []);
   return (
     <Login>
       <Universe />

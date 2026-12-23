@@ -1,3 +1,5 @@
+import Shell, { Nav } from "./Shell";
+import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import DataManager from "./DataManager";
 import Operations from "./Operations";
@@ -12,15 +14,18 @@ const DATA: Record<string, string> = {
 const OPERATIONS = ["Monthly Planner", "Roster Versions", "Coverage Scanner", "Conflict Centre", "Resolution Lab"];
 const REPORTS = ["Schedule Matrix", "Team Workload", "Analytics", "Performance", "Export Station"];
 
-export default function MoonPanel({ moonId, onClose }: { moonId: string; onClose: () => void }) {
+export default function MoonPanel({ moonId, onClose, planet, moons, onSelect }: { moonId: string; onClose: () => void; planet: string; moons: string[]; onSelect: (m: string) => void }) {
+  useEffect(() => {
+    window.addEventListener("ws-close", onClose);
+    return () => window.removeEventListener("ws-close", onClose);
+  }, [onClose]);
   return createPortal(
-    <>
+    <Nav.Provider value={{ planet, moons, moon: moonId, select: onSelect }}>
       {DATA[moonId] ? <DataManager key={moonId} initial={DATA[moonId]} />
         : OPERATIONS.includes(moonId) ? <Operations />
         : REPORTS.includes(moonId) ? <Reports />
-        : <div style={{ position: "fixed", inset: 0, background: "#0b0a1f", color: "#e8e6ff", padding: 24, zIndex: 50 }}>This module is not built yet.</div>}
-      <button onClick={onClose} style={{ position: "fixed", top: 16, right: 16, zIndex: 65, padding: "8px 14px" }}>Back to planet</button>
-    </>,
+        : <Shell title={moonId} subtitle="Incomplete feature"><p className="card">This module is not built yet.</p></Shell>}
+    </Nav.Provider>,
     document.body,
   );
 }

@@ -42,7 +42,9 @@ export default function Login({ children }: { children: ReactNode }) {
   }
   return (
     <div style={{ minHeight: "100vh", display: "grid", placeContent: "center", gap: 12, textAlign: "center", background: "#05040b", color: "#e8e6ff" }}>
-      <h1>ORBITAL</h1>
+      <img src="/orbital-logo.png" alt="" width={96} height={96} style={{ margin: "0 auto" }} />
+      <h1 style={{ fontSize: 32, letterSpacing: ".25em" }}>ORBITAL</h1>
+      <p>Smart Workforce &amp; Roster Management System</p>
       <input type="password" placeholder="Access key" value={key} onChange={(e) => setKey(e.target.value)} onKeyDown={(e) => e.key === "Enter" && signIn()} style={{ padding: 8, border: "1px solid #7c3aed" }} />
       <button onClick={signIn} style={{ padding: 8, background: "#7c3aed" }}>Sign in</button>
       <p role="status">{message}</p>

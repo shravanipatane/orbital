@@ -1,3 +1,4 @@
+import Shell from "./Shell";
 import { useEffect, useState } from "react";
 
 const API = `${import.meta.env.VITE_API_BASE_URL || "http://localhost:8000"}/api`;
@@ -23,7 +24,7 @@ export default function DataManager({ initial = "employees" }: { initial?: strin
   const [rows, setRows] = useState<any[]>([]);
   const [form, setForm] = useState<Record<string, string>>({});
   const [editing, setEditing] = useState(0);
-  const [key, setKey] = useState(() => sessionStorage.getItem("mk") || "");
+  const [key] = useState(() => sessionStorage.getItem("mk") || "");
   const [message, setMessage] = useState("");
   const fields = TYPES[kind].split(" ").map((f) => f.split(":"));
   const listPath = (k: string) => (k === "employees" || k === "pods" ? `/${k}/` : `/${k}`);
@@ -41,7 +42,7 @@ export default function DataManager({ initial = "employees" }: { initial?: strin
   async function act(path: string, method: string, body?: object) {
     try {
       await call(path, method, body);
-      setForm({}); setEditing(0); setMessage("Saved.");
+      setForm({}); setEditing(0); setAdding(false); setMessage("Saved successfully.");
       setRows(await call(listPath(kind)));
     } catch (e) { setMessage((e as Error).message); }
   }
@@ -60,39 +61,97 @@ export default function DataManager({ initial = "employees" }: { initial?: strin
     act(editing ? `/admin/${kind}/${editing}` : listPath(kind), editing ? "PATCH" : "POST", body);
   }
 
+  const [search, setSearch] = useState("");
+  const [adding, setAdding] = useState(false);
+  const close = () => { setAdding(false); setEditing(0); setForm({}); setMessage(""); };
+  useEffect(() => setAdding(false), [kind]);
+  const [status, setStatus] = useState("all");
+  const [page, setPage] = useState(1);
+  useEffect(() => setPage(1), [kind, search, status]);
+  const [refs, setRefs] = useState<Record<string, [number, string][]>>({});
+  useEffect(() => {
+    Promise.all(["/employees/", "/pods/", "/brands", "/processes", "/brand-processes"].map((p) => call(p)))
+      .then(([e, p, b, pr, bp]) => {
+        const pairs = (list: any[], key: string): [number, string][] => list.map((x) => [x.id, x[key]]);
+        const name = (list: any[], id: number) => list.find((x) => x.id === id)?.name ?? id;
+        setRefs({
+          employee_id: pairs(e, "full_name"), pod_id: pairs(p, "name"), brand_id: pairs(b, "name"), process_id: pairs(pr, "name"),
+          brand_process_id: bp.map((x: any) => [x.id, `${name(b, x.brand_id)} / ${name(pr, x.process_id)}`]),
+          day_of_week: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"].map((d, i) => [i + 1, d]),
+        });
+      }).catch((e) => setMessage(e.message));
+  }, [kind]);
+  const label = (n: string) => n.replace(/_id$/, "").replace(/_/g, " ");
+  const show = (n: string, v: unknown) => typeof v === "boolean" ? (v ? "Yes" : "No") : String(refs[n]?.find(([id]) => id === v)?.[1] ?? v ?? "");
+  const visible = rows.filter((r) =>
+    (status === "all" || String(r.is_active) === status) &&
+    fields.map(([n]) => show(n, r[n])).join(" ").toLowerCase().includes(search.toLowerCase()));
+  const pages = Math.max(1, Math.ceil(visible.length / 10));
+
   return (
-    <div style={{ position: "fixed", inset: 0, overflow: "auto", background: "#0b0a1f", color: "#e8e6ff", padding: 24, zIndex: 50 }}>
-      <h2>Manage data</h2>
-      <input type="password" placeholder="Manager key" value={key} onChange={(e) => { sessionStorage.setItem("mk", e.target.value); setKey(e.target.value); }} />{" "}
-      <select value={kind} onChange={(e) => setKind(e.target.value)}>
-        {Object.keys(TYPES).map((k) => <option key={k}>{k}</option>)}
-      </select>
-      <p>{fields.map(([name, type]) => (
-        <label key={name} style={{ marginRight: 8 }}>{name}{" "}
-          <input type={type === "d" ? "date" : type === "n" ? "number" : "text"} placeholder={type === "b" ? "true / false" : ""}
-            value={form[name] ?? ""} onChange={(e) => setForm({ ...form, [name]: e.target.value })} />
-        </label>
-      ))}
-        <button onClick={save}>{editing ? `Save #${editing}` : "Add"}</button>{" "}
-        <button onClick={() => { setForm({}); setEditing(0); }}>Clear</button>
-      </p>
+    <Shell title="Manage data" subtitle="Add, edit and search your workforce records">
+      <div className="bar">
+        <label>Records<select value={kind} onChange={(e) => setKind(e.target.value)}>
+          {Object.keys(TYPES).map((k) => <option key={k} value={k}>{k.replace(/-/g, " ")}</option>)}
+        </select></label>
+      </div>
+      {(adding || editing > 0) && <div className="modal" role="dialog" aria-modal="true">
+      <form className="card" onSubmit={(e) => { e.preventDefault(); save(); }}>
+        <div className="grid">{fields.map(([name, type]) => {
+          const set = (v: string) => setForm({ ...form, [name]: v });
+          const options = type === "b" ? [["true", "Yes"], ["false", "No"]] : refs[name];
+          return (
+            <label key={name}>{label(name)}
+              {options ? <select value={form[name] ?? ""} onChange={(e) => set(e.target.value)}>
+                <option value="">Select</option>
+                {options.map(([v, text]) => <option key={v} value={v}>{text}</option>)}
+              </select> : <input type={type === "d" ? "date" : type === "n" ? "number" : "text"} value={form[name] ?? ""} onChange={(e) => set(e.target.value)} />}
+            </label>
+          );
+        })}</div>
+        <div className="bar">
+          <button type="submit" className="primary">{editing ? "Save changes" : "Add record"}</button>
+          <button type="button" onClick={close}>Cancel</button>
+        </div>
+        <p role="alert">{message}</p>
+      </form>
+      </div>}
       <p role="status">{message}</p>
-      <table cellPadding={6}>
-        <thead><tr><th>id</th>{fields.map(([n]) => <th key={n}>{n}</th>)}{kind === "leaves" && <th>status</th>}<th /></tr></thead>
-        <tbody>{rows.map((r) => (
+      <div className="bar">
+        <button className="primary" onClick={() => { close(); setAdding(true); }}>Add new</button>
+        <input aria-label="Search" placeholder="Search records" value={search} onChange={(e) => setSearch(e.target.value)} />
+        {fields.some(([n]) => n === "is_active") && <select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)}>
+          <option value="all">All</option><option value="true">Active</option><option value="false">Inactive</option>
+        </select>}
+        <span className="muted">{visible.length} of {rows.length}</span>
+      </div>
+      <div className="grid">
+        {[["Total records", rows.length], ["Matching filters", visible.length], ...(fields.some(([f]) => f === "is_active")
+          ? [["Active", rows.filter((r) => r.is_active).length], ["Inactive", rows.filter((r) => !r.is_active).length]] : [])].map(([k, v]) =>
+          <div key={k} className="card stat"><span className="muted">{k}</span><b>{v}</b></div>)}
+      </div>
+      <h2>Records</h2>
+      <div className="scroll"><table>
+        <thead><tr>{fields.map(([n]) => <th key={n}>{label(n)}</th>)}{kind === "leaves" && <th>status</th>}<th>Actions</th></tr></thead>
+        <tbody>{visible.slice((Math.min(page, pages) - 1) * 10, Math.min(page, pages) * 10).map((r) => (
           <tr key={r.id}>
-            <td>{r.id}</td>
-            {fields.map(([n]) => <td key={n}>{String(r[n] ?? "")}</td>)}
-            {kind === "leaves" ? <td>{r.status}{" "}
-              <button onClick={() => act(`/leaves/${r.id}`, "PATCH", { status: "APPROVED" })}>Approve</button>
-              <button onClick={() => act(`/leaves/${r.id}`, "PATCH", { status: "REJECTED" })}>Reject</button></td>
-              : kind !== "comp-offs" && <td>
-                <button onClick={() => { setEditing(r.id); setForm(Object.fromEntries(fields.map(([n]) => [n, String(r[n] ?? "")]))); }}>Edit</button>
-                <button onClick={() => window.confirm("Remove or deactivate this record?") && act(`/admin/${kind}/${r.id}`, "DELETE")}>Remove</button>
-              </td>}
+            {fields.map(([n]) => <td key={n} title={show(n, r[n])}>{n === "is_active" ? <span className={r[n] ? "badge ok" : "badge off"}>{r[n] ? "Active" : "Inactive"}</span> : show(n, r[n])}</td>)}
+            {kind === "leaves" && <td>{r.status}</td>}
+            <td>{kind === "leaves" ? <>
+              <button onClick={() => act(`/leaves/${r.id}`, "PATCH", { status: "APPROVED" })}>Approve</button>{" "}
+              <button className="danger" onClick={() => act(`/leaves/${r.id}`, "PATCH", { status: "REJECTED" })}>Reject</button>
+            </> : kind === "comp-offs" ? "" : <>
+              <button onClick={() => { setStatus("all"); setEditing(r.id); setForm(Object.fromEntries(fields.map(([n]) => [n, String(r[n] ?? "")]))); }}>Edit</button>{" "}
+              <button className="danger" onClick={() => window.confirm("Remove or deactivate this record?") && act(`/admin/${kind}/${r.id}`, "DELETE")}>Remove</button>
+            </>}</td>
           </tr>
         ))}</tbody>
-      </table>
-    </div>
+      </table></div>
+      <div className="pager">
+        <button disabled={page <= 1} onClick={() => setPage(Math.min(page, pages) - 1)}>Previous</button>
+        <span>Page {Math.min(page, pages)} of {pages}</span>
+        <button disabled={page >= pages} onClick={() => setPage(page + 1)}>Next</button>
+      </div>
+    </Shell>
   );
 }

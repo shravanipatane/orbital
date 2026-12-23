@@ -1,0 +1,42 @@
+body.ws-open #root main { visibility: hidden !important; }
+body.ws-open #root main * { visibility: hidden !important; }
+.ws { position: fixed; inset: 0; z-index: 2147483647; overflow: auto; padding: 24px clamp(12px, 4vw, 48px) 64px; color: #e8ecff; font: 14px/1.5 system-ui, sans-serif;
+  background: radial-gradient(900px 400px at 85% -10%, #4c1d9555, transparent), radial-gradient(700px 400px at -10% 20%, #0e749044, transparent), #080b1f; }
+.ws header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+.ws h1 { font-size: 26px; font-weight: 650; } .ws h2 { font-size: 17px; font-weight: 600; margin: 24px 0 8px; } .ws header p, .ws .muted { color: #a5adcf; }
+.ws button, .ws input, .ws select { min-height: 36px; border-radius: 8px; border: 1px solid #343b66; background: #121735; color: inherit; padding: 6px 12px; }
+.ws button { cursor: pointer; } .ws button.primary { background: #6d28d9; border-color: #8b5cf6; } .ws button.danger { color: #fda4af; border-color: #7f1d3a; }
+.ws button:disabled { opacity: .5; } .ws :focus-visible { outline: 2px solid #22d3ee; } .ws a { color: #67e8f9; }
+.ws .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin: 10px 0; }
+.ws .card { background: #111633cc; border: 1px solid #2a3160; border-radius: 14px; padding: 16px; }
+.ws .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+.ws label { display: grid; gap: 4px; color: #a5adcf; font-size: 12px; text-transform: capitalize; }
+.ws .stat b { display: block; font-size: 24px; color: #67e8f9; }
+.ws .scroll { overflow: auto; max-height: 60vh; border: 1px solid #2a3160; border-radius: 12px; }
+.ws table { width: 100%; border-collapse: collapse; } .ws th, .ws td { padding: 9px 12px; border-bottom: 1px solid #222852; text-align: left; white-space: nowrap; max-width: 320px; overflow: hidden; text-overflow: ellipsis; }
+.ws th { position: sticky; top: 0; background: #151b40; text-transform: capitalize; }.ws > * { max-width: 1400px; margin-inline: auto; }
+.ws label > input, .ws label > select { width: 100%; min-width: 0; }
+.ws .crumbs { font-size: 12px; margin-bottom: 8px; }
+.ws .tabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 10px; margin-bottom: 16px; border-bottom: 1px solid #2a3160; }
+.ws .tabs button { white-space: nowrap; flex: none; }
+.ws .tabs button[aria-current] { background: #6d28d9; border-color: #22d3ee; }
+.ws .modal { position: fixed; inset: 0; max-width: none; z-index: 5; display: grid; place-items: center; padding: 16px; background: #000a; }
+.ws .modal form { width: min(640px, 100%); max-height: 90vh; overflow: auto; background: #111633; }
+.ws tbody:empty::after { content: "Nothing to show yet."; display: block; padding: 20px; color: #a5adcf; }
+@media (max-width: 600px) { .ws h1 { font-size: 21px; } .ws .bar > * { flex: 1 1 100%; } .ws .grid { grid-template-columns: 1fr; } }.ws { padding: 0 0 48px; }
+.ws > * { max-width: none; }
+.ws .topbar { position: sticky; top: 0; z-index: 4; display: flex; flex-wrap: wrap; gap: 16px; align-items: center; padding: 12px clamp(12px, 3vw, 28px); background: #0b0e24ee; border-bottom: 1px solid #2a3160; }
+.ws .topbar button { margin-left: auto; }
+.ws .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; letter-spacing: .22em; }
+.ws .brand img { width: 32px; height: 32px; }
+.ws .layout { padding: 20px clamp(12px, 3vw, 28px); max-width: 1500px; margin-inline: auto; }
+.ws .with-side { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 24px; }
+.ws aside h2 { margin-top: 0; }
+.ws aside nav { display: flex; flex-direction: column; gap: 6px; }
+.ws aside button { text-align: left; border-color: transparent; background: transparent; white-space: nowrap; }
+.ws aside button[aria-current] { background: linear-gradient(90deg, #6d28d9, #4c1d95); border-color: #8b5cf6; }
+.ws .stat { border-color: #6d28d966; background: linear-gradient(135deg, #4c1d9555, #111633cc); backdrop-filter: blur(8px); }
+.ws .badge { padding: 2px 10px; border-radius: 999px; font-size: 12px; }
+.ws .badge.ok { background: #064e3b; color: #6ee7b7; } .ws .badge.off { background: #4c0519; color: #fda4af; }
+.ws .pager { display: flex; gap: 12px; align-items: center; justify-content: flex-end; margin-top: 12px; }
+@media (max-width: 800px) { .ws .with-side { grid-template-columns: minmax(0, 1fr); } .ws aside h2 { display: none; } .ws aside nav { flex-direction: row; overflow-x: auto; } }

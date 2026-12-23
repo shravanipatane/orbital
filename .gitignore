@@ -50,3 +50,9 @@ logs/
 backend-backup-*/
 orbital-source*.txt
 orbital-current-data.json
+**/.env.*
+**/.venv/
+**/node_modules/
+**/dist/
+**/__pycache__/
+**/*.pyc

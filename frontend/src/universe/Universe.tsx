@@ -1,5 +1,5 @@
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls, Stars } from "@react-three/drei";
 import * as THREE from "three";
@@ -315,6 +315,13 @@ export default function Universe() {
     ? workspaceFeatures[selectedPlanet.id] ?? []
     : [];
 
+  // Let the camera zoom play, then open the department workspace.
+  useEffect(() => {
+    if (!selectedPlanet) return;
+    const timer = window.setTimeout(() => setSelectedMoon((moon) => moon ?? workspaceFeatures[selectedPlanet.id][0]), 900);
+    return () => window.clearTimeout(timer);
+  }, [selectedPlanet]);
+
   return (
     <main className="relative h-screen w-full overflow-hidden bg-[#05040B] text-white">
 
@@ -339,6 +346,7 @@ export default function Universe() {
 
       {/* ORBITAL header */}
       <header className="pointer-events-none absolute left-0 right-0 top-6 z-10 text-center">
+        <img src="/orbital-logo.png" alt="" className="mx-auto mb-2 h-10 w-10" />
         <p className="text-[10px] tracking-[0.65em] text-violet-300/80 sm:text-xs">
           WORKFORCE INTELLIGENCE
         </p>
@@ -399,7 +407,7 @@ export default function Universe() {
                   {selectedMoon}
                 </p>
 
-                <MoonPanel moonId={selectedMoon} onClose={() => setSelectedMoon(null)} />
+                <MoonPanel moonId={selectedMoon} onClose={returnToUniverse} planet={selectedPlanet.name} moons={features} onSelect={setSelectedMoon} />
               </>
             ) : (
               <>

@@ -1,3 +1,4 @@
+import Shell from "./Shell";
 import { useEffect, useState } from "react";
 
 const API = `${import.meta.env.VITE_API_BASE_URL || "http://localhost:8000"}/api`;
@@ -34,8 +35,7 @@ export default function Reports() {
   });
 
   return (
-    <div style={{ position: "fixed", inset: 0, overflow: "auto", background: "#0b0a1f", color: "#e8e6ff", padding: 24, zIndex: 50 }}>
-      <h2>Schedule and workload</h2>
+    <Shell title="Schedule and workload" subtitle="Live data from the selected roster">
       <select value={id} onChange={(e) => setId(Number(e.target.value))}>
         {rosters.map((r) => <option key={r.id} value={r.id}>{r.year}-{r.month} v{r.version} {r.status}</option>)}
       </select>
@@ -45,7 +45,7 @@ export default function Reports() {
       <h3>Pod workload (assignments)</h3>
       <ul>{Object.entries(pods).map(([pod, n]) => <li key={pod}>Pod {pod}: {n}</li>)}</ul>
       <h3>Schedule matrix (brand-process IDs)</h3>
-      <table cellPadding={4} border={1} style={{ borderCollapse: "collapse" }}>
+      <div className="scroll"><table>
         <thead><tr><th>Employee</th><th>Total</th>{days.map((d) => <th key={d}>{d.slice(8)}</th>)}</tr></thead>
         <tbody>{data.e.map((e) => {
           const mine = data.a.filter((x) => x.employee_id === e.id);
@@ -56,7 +56,7 @@ export default function Reports() {
             </tr>
           );
         })}</tbody>
-      </table>
-    </div>
+      </table></div>
+    </Shell>
   );
 }
